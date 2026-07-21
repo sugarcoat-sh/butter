@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { evaluateRuntimeLabEntry } from './lab-state'
 
 const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/inbox' },
@@ -13,6 +14,11 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/profile', name: 'profile', component: () => import('./views/ProfileView.vue'),
     meta: { tab: true, native: { siblingGroup: 'primary', siblingOrder: 2, siblingHistory: 'replace', gesture: 'full' } },
+  },
+  {
+    path: '/profile/runtime-lab', name: 'runtime-lab', component: () => import('./views/RuntimeLabView.vue'),
+    beforeEnter: evaluateRuntimeLabEntry,
+    meta: { tab: true, native: { siblingGroup: 'primary', siblingOrder: 3, siblingHistory: 'push', presentation: 'slide', parent: '/profile', gesture: 'full' } },
   },
   {
     path: '/chat/:id', name: 'chat', component: () => import('./views/ChatView.vue'),

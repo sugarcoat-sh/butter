@@ -88,4 +88,5 @@ test('precaches lazily split routes for offline navigation', async ({ page }) =>
   })
   expect(cachedUrls.some((url) => /StoriesView-.*\.js$/.test(url))).toBe(true)
   expect(cachedUrls.some((url) => /ProfileView-.*\.js$/.test(url))).toBe(true)
+  expect(cachedUrls.some((url) => /RuntimeLabView-.*\.js$/.test(url))).toBe(true)
 })
