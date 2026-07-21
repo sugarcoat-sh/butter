@@ -1,0 +1,157 @@
+:root {
+  --nvr-duration: 360ms;
+  --nvr-scrim: rgba(0, 0, 0, 0.32);
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+  overscroll-behavior: none;
+}
+
+.nvr-navigator,
+.nvr-router-view {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.nvr-navigator {
+  touch-action: pan-y pinch-zoom;
+}
+
+.nvr-router-view {
+  isolation: isolate;
+  contain: layout paint style;
+}
+
+.nvr-view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--nvr-view-background, #fff);
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  will-change: transform, opacity, border-radius;
+}
+
+.nvr-view--active {
+  z-index: 2;
+}
+
+.nvr-view--inactive {
+  z-index: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.nvr-view--from,
+.nvr-view--to {
+  visibility: visible;
+}
+
+.nvr-view--from { z-index: 3; }
+.nvr-view--to { z-index: 2; }
+
+.nvr-router-view[data-native-presentation="push"][data-native-direction="forward"] .nvr-view--from,
+.nvr-router-view[data-native-presentation="reveal"][data-native-direction="forward"] .nvr-view--from {
+  transform: translate3d(calc(var(--native-progress) * -28%), 0, 0);
+  filter: brightness(calc(1 - var(--native-progress) * .12));
+}
+
+.nvr-router-view[data-native-presentation="push"][data-native-direction="forward"] .nvr-view--to,
+.nvr-router-view[data-native-presentation="reveal"][data-native-direction="forward"] .nvr-view--to {
+  z-index: 4;
+  transform: translate3d(calc((1 - var(--native-progress)) * 100%), 0, 0);
+  box-shadow: -18px 0 42px rgba(0, 0, 0, calc(var(--native-progress) * .28));
+}
+
+.nvr-router-view:is([data-native-presentation="push"], [data-native-presentation="reveal"])[data-native-direction="back"] .nvr-view--from {
+  z-index: 4;
+  transform: translate3d(calc(var(--native-progress) * 100%), 0, 0);
+  box-shadow: -18px 0 42px rgba(0, 0, 0, calc((1 - var(--native-progress)) * .25));
+}
+
+.nvr-router-view:is([data-native-presentation="push"], [data-native-presentation="reveal"])[data-native-direction="back"] .nvr-view--to {
+  transform: translate3d(calc((var(--native-progress) - 1) * 28%), 0, 0);
+  filter: brightness(calc(.88 + var(--native-progress) * .12));
+}
+
+/* Sibling routes are adjacent pages, not a foreground/background stack. */
+.nvr-router-view[data-native-presentation="slide"][data-native-direction="forward"] .nvr-view--from {
+  transform: translate3d(calc(var(--native-progress) * -100%), 0, 0);
+}
+
+.nvr-router-view[data-native-presentation="slide"][data-native-direction="forward"] .nvr-view--to {
+  transform: translate3d(calc((1 - var(--native-progress)) * 100%), 0, 0);
+}
+
+.nvr-router-view[data-native-presentation="slide"][data-native-direction="back"] .nvr-view--from {
+  transform: translate3d(calc(var(--native-progress) * 100%), 0, 0);
+}
+
+.nvr-router-view[data-native-presentation="slide"][data-native-direction="back"] .nvr-view--to {
+  transform: translate3d(calc((var(--native-progress) - 1) * 100%), 0, 0);
+}
+
+.nvr-router-view[data-native-presentation="slide"] :is(.nvr-view--from, .nvr-view--to) {
+  z-index: 3;
+  box-shadow: none;
+  filter: none;
+}
+
+.nvr-router-view[data-native-presentation="modal"] .nvr-view--to,
+.nvr-router-view[data-native-presentation="sheet"] .nvr-view--to {
+  z-index: 4;
+  transform: translate3d(0, calc((1 - var(--native-progress)) * 100%), 0);
+  border-radius: calc((1 - var(--native-progress)) * 24px) calc((1 - var(--native-progress)) * 24px) 0 0;
+  box-shadow: 0 -24px 60px rgba(0, 0, 0, .34);
+}
+
+.nvr-router-view[data-native-presentation="modal"] .nvr-view--from,
+.nvr-router-view[data-native-presentation="sheet"] .nvr-view--from {
+  transform: scale(calc(1 - var(--native-progress) * .04));
+  border-radius: calc(var(--native-progress) * 18px);
+  filter: brightness(calc(1 - var(--native-progress) * .24));
+}
+
+.nvr-router-view[data-native-presentation="fade"] .nvr-view--from {
+  opacity: calc(1 - var(--native-progress));
+}
+
+.nvr-router-view[data-native-presentation="fade"] .nvr-view--to {
+  opacity: var(--native-progress);
+}
+
+.nvr-gesture-link {
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.nvr-dismiss-gesture {
+  touch-action: pan-x pinch-zoom;
+}
+
+.nvr-router-view[data-native-presentation="modal"][data-native-direction="back"] .nvr-view--from,
+.nvr-router-view[data-native-presentation="sheet"][data-native-direction="back"] .nvr-view--from {
+  z-index: 4;
+  transform: translate3d(0, calc(var(--native-progress) * 100%), 0);
+  border-radius: 22px 22px 0 0;
+  filter: none;
+}
+
+.nvr-router-view[data-native-presentation="modal"][data-native-direction="back"] .nvr-view--to,
+.nvr-router-view[data-native-presentation="sheet"][data-native-direction="back"] .nvr-view--to {
+  z-index: 2;
+  transform: scale(calc(.96 + var(--native-progress) * .04));
+  border-radius: calc((1 - var(--native-progress)) * 18px);
+  filter: brightness(calc(.76 + var(--native-progress) * .24));
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nvr-view { will-change: auto; }
+}

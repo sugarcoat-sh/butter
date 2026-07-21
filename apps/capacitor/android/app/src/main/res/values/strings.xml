@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Native Vue Messenger</string>
+    <string name="title_activity_main">Native Vue Messenger</string>
+    <string name="package_name">dev.nativevuerouter.messenger</string>
+    <string name="custom_url_scheme">dev.nativevuerouter.messenger</string>
+</resources>
