@@ -52,6 +52,17 @@ html[data-pwa-edge-guard="active"] body {
   left: 0;
 }
 
+/* Blurring content that is itself moving forces WebKit to repeatedly
+   rasterize the tab/header chrome. Use the same dark material without the
+   live blur for the short duration of a route transition. */
+.app-frame:has(.nvr-router-view--interactive) :is(.app-tabs, .app-header, .composer) {
+  backdrop-filter: none;
+}
+
+.app-frame:has(.nvr-router-view--interactive) .app-tabs {
+  background: rgba(11, 13, 18, .98);
+}
+
 .screen {
   width: 100%;
   height: 100%;

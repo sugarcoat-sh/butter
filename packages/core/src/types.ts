@@ -25,6 +25,7 @@ export type NativeEvictionReason =
   | 'cache-limit'
   | 'navigation-rejected'
   | 'popped'
+  | 'manual'
   | 'trimmed'
   | 'memory-pressure'
 
@@ -161,6 +162,8 @@ export interface NativeRouterRuntime {
   updateInteractive(progress: number, velocity?: number): void
   finishInteractive(forceCommit?: boolean): Promise<boolean>
   cancelInteractive(): Promise<void>
+  /** Unmount every inactive instance matching this location. Active and transitioning views are never unloaded. */
+  unload(to: RouteLocationRaw): number
   /** Unmount inactive cached views while retaining route/history descriptors. */
   trimCache(options?: { includePinned?: boolean; reason?: NativeEvictionReason }): void
   registerPresentation(definition: NativePresentationDefinition): void

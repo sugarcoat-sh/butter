@@ -37,6 +37,19 @@ body,
   will-change: transform, opacity, border-radius;
 }
 
+/* A composited overlay avoids applying a changing CSS filter to an entire
+   route subtree, which is especially expensive in iOS WebKit. */
+.nvr-view::after {
+  position: absolute;
+  z-index: 2147483646;
+  inset: 0;
+  background: #000;
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
 .nvr-view--active {
   z-index: 2;
 }
@@ -58,25 +71,32 @@ body,
 .nvr-router-view[data-native-presentation="push"][data-native-direction="forward"] .nvr-view--from,
 .nvr-router-view[data-native-presentation="reveal"][data-native-direction="forward"] .nvr-view--from {
   transform: translate3d(calc(var(--native-progress) * -28%), 0, 0);
-  filter: brightness(calc(1 - var(--native-progress) * .12));
+}
+
+.nvr-router-view[data-native-presentation="push"][data-native-direction="forward"] .nvr-view--from::after,
+.nvr-router-view[data-native-presentation="reveal"][data-native-direction="forward"] .nvr-view--from::after {
+  opacity: calc(var(--native-progress) * .12);
 }
 
 .nvr-router-view[data-native-presentation="push"][data-native-direction="forward"] .nvr-view--to,
 .nvr-router-view[data-native-presentation="reveal"][data-native-direction="forward"] .nvr-view--to {
   z-index: 4;
   transform: translate3d(calc((1 - var(--native-progress)) * 100%), 0, 0);
-  box-shadow: -18px 0 42px rgba(0, 0, 0, calc(var(--native-progress) * .28));
+  box-shadow: -18px 0 42px rgba(0, 0, 0, .28);
 }
 
 .nvr-router-view:is([data-native-presentation="push"], [data-native-presentation="reveal"])[data-native-direction="back"] .nvr-view--from {
   z-index: 4;
   transform: translate3d(calc(var(--native-progress) * 100%), 0, 0);
-  box-shadow: -18px 0 42px rgba(0, 0, 0, calc((1 - var(--native-progress)) * .25));
+  box-shadow: -18px 0 42px rgba(0, 0, 0, .25);
 }
 
 .nvr-router-view:is([data-native-presentation="push"], [data-native-presentation="reveal"])[data-native-direction="back"] .nvr-view--to {
   transform: translate3d(calc((var(--native-progress) - 1) * 28%), 0, 0);
-  filter: brightness(calc(.88 + var(--native-progress) * .12));
+}
+
+.nvr-router-view:is([data-native-presentation="push"], [data-native-presentation="reveal"])[data-native-direction="back"] .nvr-view--to::after {
+  opacity: calc((1 - var(--native-progress)) * .12);
 }
 
 /* Sibling routes are adjacent pages, not a foreground/background stack. */
@@ -99,7 +119,6 @@ body,
 .nvr-router-view[data-native-presentation="slide"] :is(.nvr-view--from, .nvr-view--to) {
   z-index: 3;
   box-shadow: none;
-  filter: none;
 }
 
 .nvr-router-view[data-native-presentation="modal"] .nvr-view--to,
@@ -114,7 +133,11 @@ body,
 .nvr-router-view[data-native-presentation="sheet"] .nvr-view--from {
   transform: scale(calc(1 - var(--native-progress) * .04));
   border-radius: calc(var(--native-progress) * 18px);
-  filter: brightness(calc(1 - var(--native-progress) * .24));
+}
+
+.nvr-router-view[data-native-presentation="modal"] .nvr-view--from::after,
+.nvr-router-view[data-native-presentation="sheet"] .nvr-view--from::after {
+  opacity: calc(var(--native-progress) * .24);
 }
 
 .nvr-router-view[data-native-presentation="fade"] .nvr-view--from {
@@ -140,7 +163,6 @@ body,
   z-index: 4;
   transform: translate3d(0, calc(var(--native-progress) * 100%), 0);
   border-radius: 22px 22px 0 0;
-  filter: none;
 }
 
 .nvr-router-view[data-native-presentation="modal"][data-native-direction="back"] .nvr-view--to,
@@ -148,8 +170,11 @@ body,
   z-index: 2;
   transform: scale(calc(.96 + var(--native-progress) * .04));
   border-radius: calc((1 - var(--native-progress)) * 18px);
-  filter: brightness(calc(.76 + var(--native-progress) * .24));
   box-shadow: none;
+}
+
+.nvr-router-view:is([data-native-presentation="modal"], [data-native-presentation="sheet"])[data-native-direction="back"] .nvr-view--to::after {
+  opacity: calc((1 - var(--native-progress)) * .24);
 }
 
 @media (prefers-reduced-motion: reduce) {

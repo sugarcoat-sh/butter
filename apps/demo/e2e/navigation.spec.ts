@@ -197,6 +197,19 @@ test('renders a suspended pushed sibling and evicts it after backing out', async
   await expect(page.getByTestId('runtime-lab-view')).not.toHaveAttribute('data-mount-id', firstMountId!)
 })
 
+test('clicking the root tab from a pushed sibling collapses its back history', async ({ page }) => {
+  await page.goto('/profile')
+  await page.getByRole('link', { name: /Runtime stress lab/ }).click()
+  await expect(page).toHaveURL(/\/profile\/runtime-lab$/)
+
+  await page.getByRole('link', { name: /You/ }).click()
+  await expect(page).toHaveURL(/\/profile$/)
+  await waitForTransition(page)
+
+  await expect(page.locator('.nvr-navigator')).toHaveAttribute('data-native-can-go-back', 'false')
+  await expect(page.getByTestId('runtime-lab-view')).toHaveCount(0)
+})
+
 test('lazily caches a visited sibling and pauses its active work while hidden', async ({ page }) => {
   await page.goto('/stories')
   const stories = page.getByTestId('stories-view')
@@ -244,6 +257,22 @@ test('evicts a cached sibling when its dynamic entry guard rejects it', async ({
   await expect(page).toHaveURL(/\/stories$/)
   await waitForTransition(page)
   await expect(page.getByTestId('stories-view')).not.toHaveAttribute('data-mount-id', firstMountId!)
+})
+
+test('manually unloads an inactive route through the public API demo', async ({ page }) => {
+  await page.goto('/stories')
+  await page.getByRole('link', { name: /You/ }).click()
+  await expect(page).toHaveURL(/\/profile$/)
+  await waitForTransition(page)
+  await expect(page.getByTestId('stories-view')).toHaveCount(1)
+
+  await page.getByRole('link', { name: /Navigation lab/ }).click()
+  await expect(page).toHaveURL(/\/settings$/)
+  await waitForTransition(page)
+  await page.getByTestId('unload-stories').click()
+
+  await expect(page.getByTestId('unload-stories')).toHaveText('Unloaded 1 Stories view')
+  await expect(page.getByTestId('stories-view')).toHaveCount(0)
 })
 
 test('opens and dismisses the compose sheet', async ({ page }) => {
