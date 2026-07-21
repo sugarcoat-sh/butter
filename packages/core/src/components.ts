@@ -86,6 +86,7 @@ export const NativeRouterView = defineComponent({
             class: ['nvr-view', `nvr-view--${role}`],
             style: customStyle,
             'data-native-role': role,
+            'data-native-route': entry.route.fullPath,
             'data-native-presentation': transaction?.presentation,
             'data-native-direction': transaction?.direction,
             inert: role === 'inactive' ? '' : undefined,
@@ -106,6 +107,7 @@ export const NativeRouterView = defineComponent({
         style,
         'data-native-presentation': transaction?.presentation,
         'data-native-direction': transaction?.direction,
+        'data-native-transaction': transaction?.id,
       }, children)
     }
   },
@@ -336,18 +338,25 @@ export const NativeNavigator = defineComponent({
         return logicalDx < 0 ? 'forward' : 'back'
       },
     )
-    const down = (event: PointerEvent) => {
+    const gestureSettingAllowsNavigation = () => runtime.router.currentRoute.value.meta.native?.gesture !== false
+    const atLeadingEdge = (event: PointerEvent) => {
       const rect = root.value?.getBoundingClientRect()
       const rtl = getComputedStyle(root.value ?? document.documentElement).direction === 'rtl'
-      const gestureSetting = runtime.router.currentRoute.value.meta.native?.gesture
-      const atEdge = rect
+      return rect
         ? (rtl ? rect.right - event.clientX : event.clientX - rect.left) <= props.edgeWidth
         : false
-      candidate = atEdge && gestureSetting !== false && runtime.canGoBack.value
-        ? 'back'
-        : props.siblings.length && gestureSetting !== false
-          ? 'sibling'
-          : null
+    }
+    const captureDown = (event: PointerEvent) => {
+      if (!event.isPrimary || event.button !== 0 || shouldIgnoreGesture(event.target)) return
+      if (!atLeadingEdge(event) || !gestureSettingAllowsNavigation() || !runtime.canGoBack.value) return
+      candidate = 'back'
+      gesture.down(event)
+      // The application shell owns the physical back edge. Component-owned
+      // route gestures retain priority everywhere else.
+      event.stopPropagation()
+    }
+    const down = (event: PointerEvent) => {
+      candidate = props.siblings.length && gestureSettingAllowsNavigation() ? 'sibling' : null
       if (candidate) gesture.down(event)
     }
     return () => h('div', {
@@ -356,6 +365,8 @@ export const NativeNavigator = defineComponent({
         if (root.value) runtimeByElement.set(root.value, runtime)
       },
       class: 'nvr-navigator',
+      'data-native-can-go-back': String(runtime.canGoBack.value),
+      onPointerdownCapture: captureDown,
       onPointerdown: down,
       onPointermove: gesture.move,
       onPointerup: gesture.up,

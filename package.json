@@ -15,7 +15,6 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "preview": "vite preview",
-    "pwa:preview": "npm run build && vite preview --host 0.0.0.0 --port 4173",
     "electron": "npm run build && electron apps/electron/main.mjs",
     "cap:sync": "npm run build && npm --prefix apps/capacitor exec cap sync"
   },
