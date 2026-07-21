@@ -18,6 +18,15 @@ export type NativePresentationName =
 export type NativeGestureKind = 'push' | 'pop' | 'sibling' | 'present' | 'dismiss'
 export type NativeDirection = 'forward' | 'back' | 'up' | 'down'
 export type NativeViewStatus = 'active' | 'inactive' | 'preview' | 'evicted'
+export type NativeViewRole = 'active' | 'inactive' | 'from' | 'to'
+export type NativeCachePolicy = boolean | 'pin'
+export type NativeEvictionReason =
+  | 'cache-disabled'
+  | 'cache-limit'
+  | 'navigation-rejected'
+  | 'popped'
+  | 'trimmed'
+  | 'memory-pressure'
 
 export interface NativeRouteOptions {
   navigator?: string
@@ -27,7 +36,8 @@ export interface NativeRouteOptions {
   siblingGroup?: string
   siblingOrder?: number
   siblingHistory?: 'push' | 'replace'
-  cache?: boolean
+  /** `false` disables retention; `pin` exempts the route from LRU trimming. */
+  cache?: NativeCachePolicy
   gesture?: boolean | 'edge' | 'full'
 }
 
@@ -48,6 +58,30 @@ export interface NativeViewEntry {
   lastUsed: number
   scrollX: number
   scrollY: number
+  evictionReason?: NativeEvictionReason
+}
+
+export interface NativeCacheStats {
+  maxInactive: number
+  descriptors: number
+  mounted: number
+  inactive: number
+  pinned: number
+  evicted: number
+  totalEvictions: number
+  lastEviction?: { key: string; route: string; reason: NativeEvictionReason }
+}
+
+export interface NativeViewLifecycle {
+  readonly key: string
+  readonly route: Readonly<{ value: RouteLocationNormalizedLoaded }>
+  readonly status: Readonly<{ value: NativeViewStatus }>
+  readonly role: Readonly<{ value: NativeViewRole }>
+  readonly isActive: Readonly<{ value: boolean }>
+  readonly isVisible: Readonly<{ value: boolean }>
+  readonly isPreview: Readonly<{ value: boolean }>
+  readonly isCached: Readonly<{ value: boolean }>
+  readonly evictionReason: Readonly<{ value: NativeEvictionReason | undefined }>
 }
 
 export interface NativeSourceRect {
@@ -114,6 +148,7 @@ export interface NativeRouterRuntime {
   readonly activeKey: Readonly<{ value: string }>
   readonly transaction: Readonly<{ value: NativeTransaction | null }>
   readonly canGoBack: Readonly<{ value: boolean }>
+  readonly cacheStats: Readonly<{ value: NativeCacheStats }>
   install(app: App): void
   push(to: RouteLocationRaw, options?: NativeNavigationOptions): Promise<boolean>
   replace(to: RouteLocationRaw, options?: NativeNavigationOptions): Promise<boolean>
@@ -126,6 +161,8 @@ export interface NativeRouterRuntime {
   updateInteractive(progress: number, velocity?: number): void
   finishInteractive(forceCommit?: boolean): Promise<boolean>
   cancelInteractive(): Promise<void>
+  /** Unmount inactive cached views while retaining route/history descriptors. */
+  trimCache(options?: { includePinned?: boolean; reason?: NativeEvictionReason }): void
   registerPresentation(definition: NativePresentationDefinition): void
   presentationFor(name: NativePresentationName): NativePresentationDefinition | undefined
   dispose(): void

@@ -17,7 +17,7 @@ const platform = isElectron
 
 const nativeRouter = createNativeRouter({
   router,
-  cache: { maxInactive: 8 },
+  cache: { maxInactive: 4 },
   platform,
 })
 

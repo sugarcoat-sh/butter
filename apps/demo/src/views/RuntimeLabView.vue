@@ -1,27 +1,26 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
+import { useNativeViewActiveEffect } from '@native-vue-router/core'
 import AppHeader from '../components/AppHeader.vue'
 import AsyncLabData from '../components/AsyncLabData.vue'
-import { runtimeLabGuard } from '../lab-state'
+import { runtimeLabGuard } from '../guard-state'
 
 const mountedSeconds = ref(0)
-let mountedAt = 0
-let timer: number | undefined
+const mountedAt = Date.now()
+const mountId = crypto.randomUUID()
 
-onMounted(() => {
-  mountedAt = Date.now()
-  timer = window.setInterval(() => {
+useNativeViewActiveEffect(() => {
+  const update = () => {
     mountedSeconds.value = Math.floor((Date.now() - mountedAt) / 1_000)
-  }, 200)
-})
-
-onBeforeUnmount(() => {
-  if (timer !== undefined) window.clearInterval(timer)
+  }
+  update()
+  const timer = window.setInterval(update, 200)
+  return () => window.clearInterval(timer)
 })
 </script>
 
 <template>
-  <main class="screen screen--tabs runtime-lab-screen">
+  <main class="screen screen--tabs runtime-lab-screen" data-testid="runtime-lab-view" :data-mount-id="mountId">
     <AppHeader title="Runtime stress lab" subtitle="A cached push-history sibling" back />
 
     <section class="lab-intro lab-intro--timer">
@@ -31,7 +30,7 @@ onBeforeUnmount(() => {
         <p
           data-testid="mounted-seconds"
           :data-seconds="mountedSeconds"
-        >This timer continues while the route is cached and out of view.</p>
+        >Elapsed mount time is preserved, while interval work pauses whenever this view is inactive.</p>
       </div>
     </section>
 
@@ -61,7 +60,7 @@ onBeforeUnmount(() => {
         <span><strong>Sibling history</strong><small>This route pushes instead of replacing Profile</small></span>
         <b>push</b>
       </div>
-      <p>Use Back to return to Profile. The route remains mounted in the native view cache, so its timer and resolved async component keep their state.</p>
+      <p>Use Back to return to Profile. Because this is a pushed sibling, it is unmounted after its exit animation; replaced primary siblings remain lazily cached instead.</p>
     </section>
   </main>
 </template>

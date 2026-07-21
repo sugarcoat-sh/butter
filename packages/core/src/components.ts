@@ -4,11 +4,14 @@ import {
   h,
   inject,
   onBeforeUnmount,
+  onMounted,
+  onScopeDispose,
   provide,
   ref,
   shallowReactive,
   watch,
   type PropType,
+  type InjectionKey,
   type VNode,
 } from 'vue'
 import {
@@ -24,7 +27,11 @@ import type {
   NativeRouterRuntime,
   NativeSourceRect,
   NativeViewEntry,
+  NativeViewLifecycle,
+  NativeViewRole,
 } from './types'
+
+const nativeViewLifecycleKey: InjectionKey<NativeViewLifecycle> = Symbol('native-view-lifecycle')
 
 export function useNativeRouter() {
   const runtime = inject<NativeRouterRuntime>(nativeRouterKey)
@@ -33,27 +40,103 @@ export function useNativeRouter() {
 }
 
 export function useNativeViewLifecycle() {
-  const runtime = useNativeRouter()
-  return {
-    activeKey: runtime.activeKey,
-    transaction: runtime.transaction,
+  const lifecycle = inject<NativeViewLifecycle>(nativeViewLifecycleKey)
+  if (!lifecycle) throw new Error('Native view lifecycle APIs must be used inside NativeRouterView.')
+  return lifecycle
+}
+
+type NativeViewHook = () => void
+
+function onNativeViewState(source: Readonly<{ value: boolean }>, entering: boolean, hook: NativeViewHook) {
+  onMounted(() => {
+    if (entering && source.value) hook()
+  })
+  watch(() => source.value, (value, previous) => {
+    if (value === entering && previous !== entering) hook()
+  }, { flush: 'sync' })
+}
+
+export function onNativeViewActivate(hook: NativeViewHook) {
+  onNativeViewState(useNativeViewLifecycle().isActive, true, hook)
+}
+
+export function onNativeViewDeactivate(hook: NativeViewHook) {
+  onNativeViewState(useNativeViewLifecycle().isActive, false, hook)
+}
+
+export function onNativeViewShow(hook: NativeViewHook) {
+  onNativeViewState(useNativeViewLifecycle().isVisible, true, hook)
+}
+
+export function onNativeViewHide(hook: NativeViewHook) {
+  onNativeViewState(useNativeViewLifecycle().isVisible, false, hook)
+}
+
+export function onNativeViewEvict(hook: (reason: NativeViewLifecycle['evictionReason']['value']) => void) {
+  const lifecycle = useNativeViewLifecycle()
+  onBeforeUnmount(() => {
+    if (lifecycle.status.value === 'evicted') hook(lifecycle.evictionReason.value)
+  })
+}
+
+function useNativeViewEffect(
+  source: Readonly<{ value: boolean }>,
+  effect: () => void | (() => void),
+) {
+  let cleanup: void | (() => void)
+  const stopEffect = () => {
+    cleanup?.()
+    cleanup = undefined
   }
+  const stopWatch = watch(() => source.value, (enabled) => {
+    stopEffect()
+    if (enabled) cleanup = effect()
+  }, { immediate: true, flush: 'sync' })
+  onScopeDispose(() => {
+    stopWatch()
+    stopEffect()
+  })
+}
+
+/** Runs an effect only while this route is the semantically active route. */
+export function useNativeViewActiveEffect(effect: () => void | (() => void)) {
+  useNativeViewEffect(useNativeViewLifecycle().isActive, effect)
+}
+
+/** Runs an effect while this route is active or participating in a transition. */
+export function useNativeViewVisibleEffect(effect: () => void | (() => void)) {
+  useNativeViewEffect(useNativeViewLifecycle().isVisible, effect)
 }
 
 const NativeRouteScope = defineComponent({
   name: 'NativeRouteScope',
   props: {
     route: { type: Object as PropType<RouteLocationNormalizedLoaded>, required: true },
+    entryKey: { type: String, required: true },
   },
   setup(props, { slots }) {
+    const runtime = useNativeRouter()
     const scopedRoute = shallowReactive({ ...props.route }) as RouteLocationNormalizedLoaded
     watch(() => props.route, (route) => Object.assign(scopedRoute, route), { immediate: true })
     provide(routeLocationKey, scopedRoute)
+    const entry = computed(() => runtime.entries.value.find((candidate) => candidate.key === props.entryKey))
+    const role = computed<NativeViewRole>(() => entry.value ? interactiveRole(entry.value, runtime) : 'inactive')
+    provide<NativeViewLifecycle>(nativeViewLifecycleKey, {
+      key: props.entryKey,
+      route: computed(() => entry.value?.route ?? props.route),
+      status: computed(() => entry.value?.status ?? 'evicted'),
+      role,
+      isActive: computed(() => runtime.activeKey.value === props.entryKey),
+      isVisible: computed(() => role.value !== 'inactive'),
+      isPreview: computed(() => runtime.transaction.value?.toKey === props.entryKey),
+      isCached: computed(() => Boolean(entry.value?.mounted && role.value === 'inactive')),
+      evictionReason: computed(() => entry.value?.evictionReason),
+    })
     return () => slots.default?.()
   },
 })
 
-function interactiveRole(entry: NativeViewEntry, runtime: NativeRouterRuntime) {
+function interactiveRole(entry: NativeViewEntry, runtime: NativeRouterRuntime): NativeViewRole {
   const transaction = runtime.transaction.value
   if (!transaction) return entry.key === runtime.activeKey.value ? 'active' : 'inactive'
   if (entry.key === transaction.fromKey) return 'from'
@@ -96,7 +179,7 @@ export const NativeRouterView = defineComponent({
               default: ({ Component, route }: { Component: VNode | null; route: RouteLocationNormalizedLoaded }) => {
                 if (slots.default) return slots.default({ Component, route, entry })
                 return Component
-                  ? h(NativeRouteScope, { route }, { default: () => Component })
+                  ? h(NativeRouteScope, { route, entryKey: entry.key }, { default: () => Component })
                   : null
               },
             }),

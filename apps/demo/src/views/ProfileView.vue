@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { NativeLink, useNativeRouter } from '@native-vue-router/core'
 import AppHeader from '../components/AppHeader.vue'
-import { runtimeLabGuard, setRuntimeLabBlocked } from '../lab-state'
+import { setStoryEntryBlocked, storyEntryGuard } from '../guard-state'
 
 const native = useNativeRouter()
 
-function toggleLabGuard() {
-  setRuntimeLabBlocked(!runtimeLabGuard.blockEntry)
+function toggleStoryGuard() {
+  setStoryEntryBlocked(!storyEntryGuard.blockEntry)
 }
 </script>
 
@@ -25,8 +25,8 @@ function toggleLabGuard() {
     </section>
     <section class="settings-list">
       <a href="/profile/runtime-lab" @click.prevent="native.sibling('/profile/runtime-lab')"><span>⌁</span><strong>Runtime stress lab</strong><i>›</i></a>
-      <button type="button" aria-label="Block Runtime Lab re-entry" :aria-pressed="runtimeLabGuard.blockEntry" @click="toggleLabGuard">
-        <span>⌽</span><strong>Block cached lab re-entry</strong><i>{{ runtimeLabGuard.blockEntry ? 'On' : 'Off' }}</i>
+      <button type="button" aria-label="Block Stories re-entry" :aria-pressed="storyEntryGuard.blockEntry" @click="toggleStoryGuard">
+        <span>⌽</span><strong>Block cached Stories re-entry</strong><i data-testid="story-guard-status">{{ storyEntryGuard.blockEntry ? storyEntryGuard.status : 'Off' }}</i>
       </button>
       <NativeLink to="/settings"><span>⚙︎</span><strong>Navigation lab</strong><i>›</i></NativeLink>
       <a href="https://github.com" target="_blank" rel="noreferrer"><span>⌘</span><strong>Project source</strong><i>↗</i></a>

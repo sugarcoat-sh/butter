@@ -61,6 +61,8 @@ function createWindow() {
         { label: 'Back', accelerator: 'Alt+Left', click: () => window.webContents.send('native-vue:back') },
         { label: 'Forward', accelerator: 'Alt+Right', click: () => window.webContents.send('native-vue:forward') },
         { type: 'separator' },
+        { label: 'Trim Navigation Cache', click: () => window.webContents.send('native-vue:memory-pressure') },
+        { type: 'separator' },
         { role: 'reload' },
       ],
     },

@@ -1,5 +1,5 @@
 import { createRouter, createWebHashHistory, createWebHistory, type RouteRecordRaw } from 'vue-router'
-import { evaluateRuntimeLabEntry } from './lab-state'
+import { evaluateRuntimeLabEntry, evaluateStoryEntry } from './guard-state'
 
 const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/inbox' },
@@ -9,6 +9,7 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/stories', name: 'stories', component: () => import('./views/StoriesView.vue'),
+    beforeEnter: evaluateStoryEntry,
     meta: { tab: true, native: { siblingGroup: 'primary', siblingOrder: 1, siblingHistory: 'replace', gesture: 'full' } },
   },
   {
