@@ -108,6 +108,7 @@ export const NativeRouterView = defineComponent({
         'data-native-presentation': transaction?.presentation,
         'data-native-direction': transaction?.direction,
         'data-native-transaction': transaction?.id,
+        'data-native-velocity': transaction ? String(transaction.velocity) : undefined,
       }, children)
     }
   },
@@ -166,6 +167,7 @@ function createPointerGesture(
   let ending = false
   let bufferedProgress = 0
   let bufferedVelocity = 0
+  let gestureSign = 0
 
   const down = (event: PointerEvent) => {
     if (!event.isPrimary || event.button !== 0 || shouldIgnoreGesture(event.target)) return
@@ -176,6 +178,9 @@ function createPointerGesture(
     captured = false
     beginPromise = null
     ending = false
+    bufferedProgress = 0
+    bufferedVelocity = 0
+    gestureSign = 0
   }
   const move = async (event: PointerEvent) => {
     if (event.pointerId !== pointerId) return
@@ -187,20 +192,22 @@ function createPointerGesture(
       if (!direction) return reset()
       captured = true
       ending = false
+      gestureSign = Math.sign(dx)
       element()?.setPointerCapture(pointerId)
       beginPromise = begin(direction)
     }
     event.preventDefault()
     const elapsed = Math.max(8, event.timeStamp - lastTime)
-    bufferedVelocity = Math.abs(event.clientX - lastX) / elapsed
-    bufferedProgress = Math.min(1, Math.abs(dx) / Math.max(1, element()?.clientWidth ?? window.innerWidth))
+    const width = Math.max(1, element()?.clientWidth ?? window.innerWidth)
+    bufferedVelocity = ((event.clientX - lastX) * gestureSign * 1000) / (elapsed * width)
+    bufferedProgress = Math.max(0, Math.min(1, (dx * gestureSign) / width))
     lastX = event.clientX
     lastTime = event.timeStamp
     const pending = beginPromise
     if (pending) {
       const id = await pending
-      if (id === null) return reset()
       if (pending !== beginPromise || ending) return
+      if (id === null) return reset()
       const runtime = injectRuntimeFromElement(element())
       runtime?.updateInteractive(bufferedProgress, bufferedVelocity)
     }
@@ -209,19 +216,27 @@ function createPointerGesture(
     if (event.pointerId !== pointerId) return
     ending = true
     const runtime = injectRuntimeFromElement(element())
-    const id = beginPromise ? await beginPromise : null
-    if (captured && id !== null && runtime) {
-      runtime.updateInteractive(bufferedProgress, bufferedVelocity)
+    const pending = beginPromise
+    const shouldFinish = captured
+    const progress = bufferedProgress
+    const velocity = bufferedVelocity
+    // Detach this pointer before awaiting preload/navigation/animation work. A
+    // new gesture may now start without this release callback erasing it.
+    reset()
+    const id = pending ? await pending : null
+    if (shouldFinish && id !== null && runtime?.transaction.value?.id === id) {
+      runtime.updateInteractive(progress, velocity)
       await runtime.finishInteractive()
     }
-    reset()
   }
   const cancel = async () => {
     ending = true
     const runtime = injectRuntimeFromElement(element())
-    const id = beginPromise ? await beginPromise : null
-    if (captured && id !== null && runtime) await runtime.cancelInteractive()
+    const pending = beginPromise
+    const shouldCancel = captured
     reset()
+    const id = pending ? await pending : null
+    if (shouldCancel && id !== null && runtime?.transaction.value?.id === id) await runtime.cancelInteractive()
   }
   const reset = () => {
     pointerId = -1
@@ -230,6 +245,7 @@ function createPointerGesture(
     ending = false
     bufferedProgress = 0
     bufferedVelocity = 0
+    gestureSign = 0
   }
   return { down, move, up, cancel }
 }
@@ -429,32 +445,39 @@ export const NativeDismissGesture = defineComponent({
       }
       event.preventDefault()
       progress = Math.max(0, Math.min(1, dy / Math.max(1, root.value?.clientHeight ?? window.innerHeight)))
-      velocity = Math.max(0, event.clientY - lastY) / Math.max(8, event.timeStamp - lastTime)
+      const height = Math.max(1, root.value?.clientHeight ?? window.innerHeight)
+      velocity = ((event.clientY - lastY) * 1000) / (Math.max(8, event.timeStamp - lastTime) * height)
       lastY = event.clientY
       lastTime = event.timeStamp
       const pending = beginPromise
       if (pending) {
         const id = await pending
-        if (id === null) return reset()
         if (pending !== beginPromise || ending) return
+        if (id === null) return reset()
         runtime.updateInteractive(progress, velocity)
       }
     }
     const up = async (event: PointerEvent) => {
       if (event.pointerId !== pointerId) return
       ending = true
-      const id = beginPromise ? await beginPromise : null
-      if (captured && id !== null) {
-        runtime.updateInteractive(progress, velocity)
+      const pending = beginPromise
+      const shouldFinish = captured
+      const finalProgress = progress
+      const finalVelocity = velocity
+      reset()
+      const id = pending ? await pending : null
+      if (shouldFinish && id !== null && runtime.transaction.value?.id === id) {
+        runtime.updateInteractive(finalProgress, finalVelocity)
         await runtime.finishInteractive()
       }
-      reset()
     }
     const cancel = async () => {
       ending = true
-      const id = beginPromise ? await beginPromise : null
-      if (captured && id !== null) await runtime.cancelInteractive()
+      const pending = beginPromise
+      const shouldCancel = captured
       reset()
+      const id = pending ? await pending : null
+      if (shouldCancel && id !== null && runtime.transaction.value?.id === id) await runtime.cancelInteractive()
     }
     onBeforeUnmount(() => void cancel())
     return () => h(props.as, {

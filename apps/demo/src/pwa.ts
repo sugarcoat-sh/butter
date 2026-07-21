@@ -6,6 +6,11 @@ interface StandaloneNavigator extends Navigator {
 }
 
 type ServiceWorkerState = 'unsupported' | 'installing' | 'ready'
+export type PwaUpdateState = 'idle' | 'checking' | 'current' | 'ready' | 'error'
+
+declare const __NVR_BUILD_ID__: string
+
+export const pwaBuildId = __NVR_BUILD_ID__
 
 const state = reactive({
   ios: false,
@@ -13,9 +18,18 @@ const state = reactive({
   edgeGuard: false,
   edgeClaims: 0,
   serviceWorker: 'installing' as ServiceWorkerState,
+  updateState: 'idle' as PwaUpdateState,
+  updateChecks: 0,
 })
 
 export const pwaEnvironment = readonly(state)
+
+export function recordPwaUpdateState(updateState: PwaUpdateState, checked = false) {
+  state.updateState = updateState
+  if (checked) state.updateChecks += 1
+  document.documentElement.dataset.pwaUpdateState = state.updateState
+  document.documentElement.dataset.pwaUpdateChecks = String(state.updateChecks)
+}
 
 export function isIOSWebKit() {
   const navigatorWithTouch = navigator as Navigator & { maxTouchPoints?: number }
@@ -37,6 +51,8 @@ function updateEnvironment() {
   document.documentElement.dataset.pwaDisplayMode = state.standalone ? 'standalone' : 'browser'
   document.documentElement.dataset.pwaEdgeGuard = state.edgeGuard ? 'active' : 'inactive'
   document.documentElement.dataset.pwaEdgeClaims = String(state.edgeClaims)
+  document.documentElement.dataset.pwaUpdateState = state.updateState
+  document.documentElement.dataset.pwaUpdateChecks = String(state.updateChecks)
 }
 
 export interface PwaAdapterOptions {
