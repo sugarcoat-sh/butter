@@ -29,6 +29,28 @@ export type NativeEvictionReason =
   | 'trimmed'
   | 'memory-pressure'
 
+export type NativeDiagnosticEventType =
+  | 'route-load-start'
+  | 'route-load-end'
+  | 'transaction-start'
+  | 'view-prepare-start'
+  | 'view-prepare-end'
+  | 'commit-start'
+  | 'transaction-end'
+  | 'view-evicted'
+
+export interface NativeDiagnosticEvent {
+  type: NativeDiagnosticEventType
+  /** Monotonic `performance.now()` timestamp. */
+  timestamp: number
+  attempt?: number
+  transactionId?: number
+  /** Route record name or declared path pattern; params and query values are omitted. */
+  route?: string
+  duration?: number
+  details?: Record<string, string | number | boolean | undefined>
+}
+
 export interface NativeRouteOptions {
   navigator?: string
   presentation?: NativePresentationName
@@ -166,6 +188,8 @@ export interface NativeRouterRuntime {
   unload(to: RouteLocationRaw): number
   /** Unmount inactive cached views while retaining route/history descriptors. */
   trimCache(options?: { includePinned?: boolean; reason?: NativeEvictionReason }): void
+  /** Subscribe to timing-safe runtime diagnostics. No per-frame events are emitted here. */
+  onDiagnostic(listener: (event: NativeDiagnosticEvent) => void): () => void
   registerPresentation(definition: NativePresentationDefinition): void
   presentationFor(name: NativePresentationName): NativePresentationDefinition | undefined
   dispose(): void
