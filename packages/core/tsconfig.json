@@ -9,6 +9,6 @@
     "outDir": "dist",
     "tsBuildInfoFile": "../../node_modules/.tmp/core.tsbuildinfo"
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "src/**/*.vue"],
   "exclude": ["src/**/*.test.ts"]
 }

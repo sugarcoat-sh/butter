@@ -9,7 +9,7 @@ The repository includes a reusable headless core, a platform-adaptive visual pre
 - Interactive edge pop that can be held indefinitely at any progress.
 - Ordered horizontal route paging with replace-by-default history.
 - Component-originated route dragging with a live target route.
-- Interactive push, adjacent-page sibling slide, modal, sheet, fade, and application-defined presentations.
+- Interactive push, adjacent-page sibling slide, modal, safe-area-contained content/snap-point sheets with scroll-boundary handoff, fade, and application-defined presentations.
 - Concurrent `from` and `to` routes using only public Vue Router 5 APIs.
 - Guarded commits: previews do not alter the URL, and rejected navigation springs back.
 - Cold-start predictive back through declared parent routes.
@@ -127,6 +127,7 @@ No rAF loop or browser performance observer runs before `start()`, and `stop()` 
 
 Design and engineering documentation:
 
+- [Complete installation and usage guide](usage.md)
 - [How it works and why the pattern is uncommon](docs/how-it-works.md)
 - [Engineering challenges, Vue Router limitations, and trade-offs](docs/challenges-and-tradeoffs.md)
 - [Core principles, scalability, and flexibility](docs/principles-and-scalability.md)

@@ -22,6 +22,28 @@ function roleFor(entry: NativeViewEntry) {
   return interactiveRole(entry, runtime);
 }
 
+function isUnderlay(
+  entry: NativeViewEntry,
+  nativeRuntime: NativeRouterRuntime,
+) {
+  let presentedEntry = nativeRuntime.entries.value.find(
+    (candidate) => candidate.key === nativeRuntime.activeKey.value,
+  );
+  const seen = new Set<string>();
+  while (
+    presentedEntry?.presentation === "sheet" &&
+    presentedEntry.underlayKey &&
+    !seen.has(presentedEntry.underlayKey)
+  ) {
+    if (presentedEntry.underlayKey === entry.key) return true;
+    seen.add(presentedEntry.underlayKey);
+    presentedEntry = nativeRuntime.entries.value.find(
+      (candidate) => candidate.key === presentedEntry?.underlayKey,
+    );
+  }
+  return false;
+}
+
 function layerStyleFor(entry: NativeViewEntry) {
   const currentTransaction = transaction.value;
   if (!currentTransaction) return undefined;
@@ -42,8 +64,10 @@ function interactiveRole(
   nativeRuntime: NativeRouterRuntime,
 ): NativeViewRole {
   const currentTransaction = nativeRuntime.transaction.value;
-  if (!currentTransaction)
+  if (!currentTransaction) {
+    if (isUnderlay(entry, nativeRuntime)) return "underlay";
     return entry.key === nativeRuntime.activeKey.value ? "active" : "inactive";
+  }
   if (entry.key === currentTransaction.fromKey) return "from";
   if (entry.key === currentTransaction.toKey) return "to";
   return "inactive";
@@ -72,24 +96,29 @@ function interactiveRole(
       :style="layerStyleFor(entry)"
       :data-native-role="roleFor(entry)"
       :data-native-route="entry.route.fullPath"
+      :data-native-view-presentation="entry.presentation"
       :data-native-presentation="transaction?.presentation"
       :data-native-direction="transaction?.direction"
-      :inert="roleFor(entry) === 'inactive' ? true : undefined"
-      :aria-hidden="roleFor(entry) === 'inactive' ? 'true' : undefined"
+      :inert="
+        roleFor(entry) === 'inactive' || roleFor(entry) === 'underlay'
+          ? true
+          : undefined
+      "
+      :aria-hidden="
+        roleFor(entry) === 'inactive' || roleFor(entry) === 'underlay'
+          ? 'true'
+          : undefined
+      "
     >
       <RouterView v-slot="{ Component, route }" :route="entry.route">
-        <slot
-          v-if="slots.default"
-          :Component="Component"
-          :route="route"
-          :entry="entry"
-        />
-        <NativeRouteScope
-          v-else-if="Component"
-          :route="route"
-          :entry-key="entry.key"
-        >
-          <component :is="Component" />
+        <NativeRouteScope :route="route" :entry-key="entry.key">
+          <slot
+            v-if="slots.default"
+            :Component="Component"
+            :route="route"
+            :entry="entry"
+          />
+          <component v-else-if="Component" :is="Component" />
         </NativeRouteScope>
       </RouterView>
     </section>

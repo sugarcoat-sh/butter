@@ -19,7 +19,7 @@ export type NativeGestureKind =
   "push" | "pop" | "sibling" | "present" | "dismiss";
 export type NativeDirection = "forward" | "back" | "up" | "down";
 export type NativeViewStatus = "active" | "inactive" | "preview" | "evicted";
-export type NativeViewRole = "active" | "inactive" | "from" | "to";
+export type NativeViewRole = "active" | "inactive" | "underlay" | "from" | "to";
 export type NativeCachePolicy = boolean | "pin";
 export type NativeEvictionReason =
   | "cache-disabled"
@@ -76,6 +76,10 @@ declare module "vue-router" {
 export interface NativeViewEntry {
   key: string;
   route: RouteLocationNormalizedLoaded;
+  /** Presentation retained after commit so persistent surfaces such as sheets keep their layout. */
+  presentation?: NativePresentationName;
+  /** View kept visually beneath a committed, non-full-screen presentation. */
+  underlayKey?: string;
   status: NativeViewStatus;
   mounted: boolean;
   synthetic: boolean;

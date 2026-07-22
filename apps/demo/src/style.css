@@ -28,7 +28,8 @@ html,
 body,
 #app {
   width: 100%;
-  height: 100%;
+  /* Commenting this out for now. Its causing a black bar at the bottom of the screen on iOS */
+  /* height: 100%; */
   margin: 0;
   overflow: hidden;
   overscroll-behavior: none;
@@ -65,7 +66,7 @@ html[data-pwa-edge-guard="active"] body {
 .app-frame {
   position: relative;
   width: 100%;
-  height: 100dvh;
+  height: 100vh;
   max-width: 740px;
   margin: 0 auto;
   overflow: hidden;
@@ -662,18 +663,19 @@ html[data-pwa-edge-guard="active"] body {
   font-size: 21px;
 }
 
-.sheet-screen {
-  border-radius: 22px 22px 0 0;
+.compose-sheet {
+  --nvr-sheet-background: #0b0d12;
+  --nvr-sheet-backdrop: rgba(0, 0, 0, 0.42);
 }
-.sheet-handle {
-  position: sticky;
-  z-index: 12;
-  top: 8px;
-  width: 38px;
-  height: 5px;
-  margin: 8px auto 0;
-  border-radius: 4px;
-  background: #4e5360;
+.compose-sheet-content {
+  min-height: 0;
+  background:
+    radial-gradient(
+      circle at 88% 4%,
+      rgba(124, 92, 255, 0.09),
+      transparent 24%
+    ),
+    #0b0d12;
 }
 .sheet-header {
   display: grid;
@@ -685,11 +687,22 @@ html[data-pwa-edge-guard="active"] body {
   margin: 0;
   font-size: 16px;
 }
+.sheet-header small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 10px;
+}
 .sheet-header button {
   justify-self: start;
   border: 0;
   color: #9b88ff;
   background: transparent;
+}
+.sheet-header button:last-child {
+  justify-self: end;
+  font-size: 11px;
 }
 .compose-search {
   margin: 0 16px 14px;
@@ -884,6 +897,226 @@ html[data-pwa-edge-guard="active"] body {
   background: #ff6c76;
   box-shadow: 0 0 9px #ff6c76;
 }
+
+.compatibility-screen {
+  padding-bottom: calc(34px + env(safe-area-inset-bottom));
+}
+.compat-header-state {
+  padding: 5px 8px;
+  border: 1px solid rgba(255, 194, 92, 0.28);
+  border-radius: 999px;
+  color: #ffc86c;
+  background: rgba(255, 194, 92, 0.08);
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.compat-header-state.active {
+  border-color: rgba(61, 217, 170, 0.3);
+  color: #6ce5bf;
+  background: rgba(61, 217, 170, 0.08);
+}
+.compat-intro > span {
+  width: 64px;
+  font-size: 15px;
+}
+.compat-route-state code {
+  max-width: 52%;
+  overflow-wrap: anywhere;
+  color: #b9adff;
+  font-size: 11px;
+  text-align: right;
+}
+.compat-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 16px 18px;
+}
+.compat-controls--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.compat-controls button,
+.compat-inline-actions button,
+.compat-probe button,
+.compat-event-heading button {
+  min-height: 42px;
+  border: 1px solid rgba(124, 92, 255, 0.25);
+  border-radius: 12px;
+  color: #c7beff;
+  background: rgba(124, 92, 255, 0.1);
+  font-size: 11px;
+  font-weight: 750;
+}
+.settings-group > .compat-inline-actions {
+  min-height: auto;
+  justify-content: flex-start;
+}
+.compat-inline-actions button {
+  flex: 1;
+}
+.settings-group > .compat-probe-grid {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px;
+}
+.compat-probe {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 12px;
+  padding: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.025);
+}
+.compat-probe-grid .compat-probe {
+  margin: 0;
+}
+.compat-probe__badge {
+  color: #a998ff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.compat-probe strong {
+  font-size: 13px;
+}
+.compat-probe p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.compat-probe code {
+  color: #b9adff;
+}
+.compat-probe button {
+  width: 100%;
+  margin-top: auto;
+}
+.compat-probe--keepalive {
+  border-color: rgba(61, 217, 170, 0.16);
+  background: rgba(61, 217, 170, 0.045);
+}
+.compat-probe--resolved {
+  border-color: rgba(61, 217, 170, 0.2);
+}
+.compat-probe--loading {
+  min-height: 96px;
+  flex-direction: row;
+  align-items: center;
+}
+.compat-transition-card {
+  margin: 10px 12px;
+  padding: 22px 14px;
+  border: 1px solid rgba(255, 194, 92, 0.22);
+  border-radius: 15px;
+  color: #ffd28a;
+  background: rgba(255, 194, 92, 0.07);
+  font-size: 12px;
+  font-weight: 750;
+  text-align: center;
+}
+.compat-fade-enter-active,
+.compat-fade-leave-active {
+  transition:
+    opacity 220ms ease,
+    transform 220ms ease;
+}
+.compat-fade-enter-from,
+.compat-fade-leave-to {
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+}
+.compat-teleport {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(2, 3, 6, 0.74);
+  backdrop-filter: blur(12px);
+}
+.compat-teleport > section {
+  position: relative;
+  width: min(440px, 100%);
+  padding: 20px;
+  border: 1px solid rgba(169, 152, 255, 0.32);
+  border-radius: 22px;
+  background: #141720;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.58);
+}
+.compat-teleport > section > button {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 20px;
+}
+.compat-teleport h2 {
+  margin: 0 44px 15px 0;
+  font-size: 18px;
+}
+.compat-teleport .compat-probe {
+  margin: 0;
+}
+.settings-group > .compat-event-heading {
+  min-height: 66px;
+}
+.compat-event-heading button {
+  min-height: 34px;
+  padding: 0 12px;
+}
+.compat-event-log {
+  max-height: 360px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.compat-event-log li {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 9px 13px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+}
+.compat-event-log time,
+.compat-event-log small {
+  color: #686e7b;
+  font-size: 9px;
+}
+.compat-event-log span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.compat-event-log strong {
+  overflow: hidden;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.compat-event-log code {
+  color: #afa1ff;
+  font-size: 10px;
+}
 .empty-state {
   display: grid;
   place-items: center;
@@ -923,6 +1156,19 @@ html[data-pwa-edge-guard="active"] body {
   }
   .story-card {
     min-height: 300px;
+  }
+}
+
+@media (max-width: 520px) {
+  .compat-controls--three,
+  .settings-group > .compat-probe-grid {
+    grid-template-columns: 1fr;
+  }
+  .compat-event-log li {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+  .compat-event-log li > small {
+    display: none;
   }
 }
 

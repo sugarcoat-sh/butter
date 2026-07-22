@@ -27,3 +27,5 @@ apps/demo/dev-dist
 *.njsproj
 *.sln
 *.sw?
+
+docker-compose.yml
