@@ -1,25 +1,30 @@
+import { computed, shallowRef, type App, type CSSProperties } from "vue";
+import type { RouteLocationRaw, RouteLocationResolved } from "vue-router";
 import {
-  computed,
-  nextTick,
-  ref,
-  shallowRef,
-  type App,
-  type CSSProperties,
-} from "vue";
+  animateProgress,
+  prepareMountedView,
+  shouldCommitGesture,
+  springTimeScaleForVelocity,
+} from "./runtime/animation";
+import { DiagnosticChannel } from "./runtime/diagnostics";
+import { NativeHistoryLedger } from "./runtime/history-ledger";
 import {
-  isNavigationFailure,
-  loadRouteLocation,
-  routeLocationKey,
-  START_LOCATION,
-  type NavigationFailure,
-  type RouteLocationNormalizedLoaded,
-  type RouteLocationRaw,
-  type RouteLocationResolved,
-} from "vue-router";
+  definePresentation,
+  PresentationRegistry,
+} from "./runtime/presentations";
+import {
+  diagnosticRoute,
+  monotonicNow,
+  siblingDirection,
+} from "./runtime/route-entry";
+import { ViewStore } from "./runtime/view-store";
+import {
+  isFailedNavigation,
+  VueRouterBridge,
+  type NavigationResult,
+} from "./runtime/vue-router-bridge";
 import type {
-  NativeDirection,
   NativeDiagnosticEvent,
-  NativeDiagnosticEventType,
   NativeEvictionReason,
   NativeGestureKind,
   NativeNavigationOptions,
@@ -32,73 +37,14 @@ import type {
   NativeViewEntry,
 } from "./types";
 
+export {
+  definePresentation,
+  isFailedNavigation,
+  shouldCommitGesture,
+  springTimeScaleForVelocity,
+};
+
 export const nativeRouterKey = Symbol("native-vue-router");
-const nativeScopedRouteProperty = "__nativeVueRouterScopedRoute";
-
-let entrySequence = 0;
-
-function now() {
-  return typeof performance === "undefined" ? Date.now() : performance.now();
-}
-
-function diagnosticRoute(
-  route: RouteLocationNormalizedLoaded | RouteLocationResolved,
-) {
-  return route.name != null
-    ? String(route.name)
-    : (route.matched.at(-1)?.path ?? route.path);
-}
-
-function entryFor(
-  route: RouteLocationNormalizedLoaded,
-  status: NativeViewEntry["status"],
-  synthetic = false,
-): NativeViewEntry {
-  return {
-    key: `${route.fullPath}::${++entrySequence}`,
-    route,
-    presentation:
-      route.meta.native?.presentation ?? route.meta.native?.transition,
-    status,
-    mounted: true,
-    synthetic,
-    committed: status !== "preview",
-    lastUsed: now(),
-    scrollX: 0,
-    scrollY: 0,
-  };
-}
-
-export function shouldCommitGesture(
-  progress: number,
-  velocity: number,
-  threshold = 0.36,
-) {
-  return progress >= threshold || (progress >= 0.08 && velocity >= 1.1);
-}
-
-/**
- * Converts release velocity (normalized route progress per second) into the
- * rate at which the spring is simulated. A deliberate flick can settle up to
- * three times faster while a stationary release keeps the baseline spring.
- */
-export function springTimeScaleForVelocity(velocity: number) {
-  return 1 + Math.min(2, Math.abs(velocity) * 0.3);
-}
-
-export function definePresentation(definition: NativePresentationDefinition) {
-  return definition;
-}
-
-const builtinPresentations: NativePresentationDefinition[] = [
-  { name: "push", axis: "x" },
-  { name: "reveal", axis: "x" },
-  { name: "slide", axis: "x" },
-  { name: "fade", axis: "x" },
-  { name: "modal", axis: "y" },
-  { name: "sheet", axis: "y" },
-  { name: "none", axis: "x" },
-];
 
 class NativeRouterRuntimeImpl implements NativeRouterRuntime {
   readonly router;
@@ -108,66 +54,45 @@ class NativeRouterRuntimeImpl implements NativeRouterRuntime {
   readonly canGoBack;
   readonly cacheStats;
 
-  private readonly mutableEntries = shallowRef<NativeViewEntry[]>([]);
-  private readonly mutableActiveKey = ref("");
-  private readonly mutableTransaction = shallowRef<NativeTransaction | null>(
+  private readonly transactionState = shallowRef<NativeTransaction | null>(
     null,
   );
-  private readonly mutableHistoryKeys = shallowRef<string[]>([]);
-  private readonly maxInactive: number;
+  private readonly history: NativeHistoryLedger;
+  private readonly diagnostics: DiagnosticChannel;
+  private readonly views: ViewStore;
+  private readonly bridge: VueRouterBridge;
+  private readonly presentations: PresentationRegistry;
   private readonly platform?: NativePlatformAdapter;
-  private readonly presentations = new Map<
-    NativePresentationName,
-    NativePresentationDefinition
-  >();
   private transactionSequence = 0;
   private beginAttemptSequence = 0;
   private readonly pendingNavigations = new Map<
     number,
-    Promise<NavigationFailure | void | true>
+    Promise<NavigationResult>
   >();
-  private removeAfterEach?: () => void;
   private platformCleanup?: () => void;
-  private pendingPop?: (failure?: NavigationFailure | void) => void;
-  private totalEvictions = 0;
-  private lastEviction?: {
-    key: string;
-    route: string;
-    reason: NativeEvictionReason;
-  };
   private memoryPressureCleanup?: () => void;
-  private readonly diagnosticListeners = new Set<
-    (event: NativeDiagnosticEvent) => void
-  >();
 
   constructor(options: NativeRouterOptions) {
     this.router = options.router;
-    this.maxInactive = Math.max(0, options.cache?.maxInactive ?? 4);
     this.platform = options.platform;
-    this.entries = computed(() => this.mutableEntries.value);
-    this.activeKey = computed(() => this.mutableActiveKey.value);
-    this.transaction = computed(() => this.mutableTransaction.value);
-    this.cacheStats = computed(() => {
-      const entries = this.mutableEntries.value;
-      const mounted = entries.filter((entry) => entry.mounted);
-      const inactive = mounted.filter(
-        (entry) => entry.key !== this.mutableActiveKey.value,
-      );
-      return {
-        maxInactive: this.maxInactive,
-        descriptors: entries.length,
-        mounted: mounted.length,
-        inactive: inactive.length,
-        pinned: inactive.filter(
-          (entry) => entry.route.meta.native?.cache === "pin",
-        ).length,
-        evicted: entries.filter((entry) => !entry.mounted).length,
-        totalEvictions: this.totalEvictions,
-        lastEviction: this.lastEviction,
-      };
-    });
+    this.history = new NativeHistoryLedger();
+    this.diagnostics = new DiagnosticChannel();
+    this.views = new ViewStore(
+      Math.max(0, options.cache?.maxInactive ?? 4),
+      this.history,
+      this.diagnostics,
+    );
+    this.presentations = new PresentationRegistry(options.presentations);
+    this.bridge = new VueRouterBridge(this.router, (route) =>
+      this.views.acceptRoute(route, this.transactionState.value),
+    );
+
+    this.entries = computed(() => this.views.entries.value);
+    this.activeKey = computed(() => this.views.activeKey.value);
+    this.transaction = computed(() => this.transactionState.value);
+    this.cacheStats = this.views.cacheStats;
     this.canGoBack = computed(() => {
-      const transaction = this.mutableTransaction.value;
+      const transaction = this.transactionState.value;
       const committingForwardEntry =
         transaction &&
         transaction.phase !== "interactive" &&
@@ -176,54 +101,18 @@ class NativeRouterRuntimeImpl implements NativeRouterRuntime {
         !transaction.replace;
       return (
         Boolean(committingForwardEntry) ||
-        this.mutableHistoryKeys.value.length > 1 ||
-        Boolean(this.activeEntry()?.route.meta.native?.parent)
+        this.history.length > 1 ||
+        Boolean(this.views.active()?.route.meta.native?.parent)
       );
-    });
-
-    for (const definition of builtinPresentations)
-      this.registerPresentation(definition);
-    for (const definition of options.presentations ?? [])
-      this.registerPresentation(definition);
-
-    this.removeAfterEach = this.router.afterEach((to, from, failure) => {
-      if (!failure) this.acceptRoute(to, from);
-      this.pendingPop?.(failure);
-      this.pendingPop = undefined;
     });
   }
 
   install(app: App) {
     app.provide(nativeRouterKey, this);
     app.config.globalProperties.$nativeRouter = this;
-    // Vue Router's global `$route` getter always reads currentRoute. Preview
-    // trees instead provide their target through routeLocationKey, so bridge
-    // that injection into the Options API as well as useRoute().
-    app.mixin({
-      inject: {
-        [nativeScopedRouteProperty]: { from: routeLocationKey },
-      },
-      computed: {
-        $route() {
-          return (
-            this as unknown as Record<
-              typeof nativeScopedRouteProperty,
-              RouteLocationNormalizedLoaded
-            >
-          )[nativeScopedRouteProperty];
-        },
-      },
-    });
-    void this.router.isReady().then(() => {
-      if (
-        this.mutableEntries.value.length === 0 &&
-        this.router.currentRoute.value !== START_LOCATION
-      ) {
-        const initial = entryFor(this.router.currentRoute.value, "active");
-        this.mutableEntries.value = [initial];
-        this.mutableActiveKey.value = initial.key;
-        this.mutableHistoryKeys.value = [initial.key];
-      }
+    this.bridge.installRouteScope(app);
+    void this.bridge.initialRoute().then((route) => {
+      if (route) this.views.initialize(route);
     });
     if (this.platform?.install) {
       void Promise.resolve(this.platform.install(this)).then((cleanup) => {
@@ -240,8 +129,7 @@ class NativeRouterRuntimeImpl implements NativeRouterRuntime {
   }
 
   async preload(to: RouteLocationRaw) {
-    const resolved = this.router.resolve(to);
-    return await this.loadResolvedRoute(resolved);
+    return await this.loadResolvedRoute(this.bridge.resolve(to));
   }
 
   async push(to: RouteLocationRaw, options: NativeNavigationOptions = {}) {
@@ -292,93 +180,61 @@ class NativeRouterRuntimeImpl implements NativeRouterRuntime {
     options: NativeNavigationOptions = {},
   ) {
     const attempt = ++this.beginAttemptSequence;
-    const live = this.mutableTransaction.value;
+    const live = this.transactionState.value;
     if (live) {
       if (live.phase === "interactive") return null;
       await this.interruptSettling(live);
-      if (
-        attempt !== this.beginAttemptSequence ||
-        this.mutableTransaction.value
-      )
+      if (attempt !== this.beginAttemptSequence || this.transactionState.value)
         return null;
     }
-    const from = this.activeEntry();
+
+    const from = this.views.active();
     if (!from) return null;
 
-    let target: NativeViewEntry | undefined;
-    let synthetic = false;
+    let target: NativeViewEntry;
     let needsMount = false;
     const isBack = kind === "pop" || kind === "dismiss";
 
     if (isBack) {
-      const history = this.mutableHistoryKeys.value;
-      target =
-        history.length > 1
-          ? this.entryByKey(history[history.length - 2])
-          : undefined;
-      if (!target) {
+      const previousKey = this.history.previousKey;
+      const priorEntry = previousKey
+        ? this.views.byKey(previousKey)
+        : undefined;
+      if (!priorEntry) {
         const parent = from.route.meta.native?.parent;
         if (!parent) return null;
         const parentLocation =
           typeof parent === "function" ? parent(from.route) : parent;
         const route = await this.loadResolvedRoute(
-          this.router.resolve(parentLocation),
+          this.bridge.resolve(parentLocation),
           attempt,
         );
-        if (
-          attempt !== this.beginAttemptSequence ||
-          this.mutableTransaction.value
-        )
-          return null;
-        target = entryFor(route, "preview", true);
-        synthetic = true;
+        if (this.isStaleAttempt(attempt)) return null;
+        target = this.views.appendPreview(route, true);
         needsMount = true;
-        this.mutableEntries.value = [...this.mutableEntries.value, target];
-      } else if (!target.mounted) {
-        const route = await this.loadResolvedRoute(
-          this.router.resolve(target.route.fullPath),
-          attempt,
-        );
-        if (
-          attempt !== this.beginAttemptSequence ||
-          this.mutableTransaction.value
-        )
-          return null;
-        target.route = route;
-        target.mounted = true;
-        target.status = "inactive";
-        target.evictionReason = undefined;
-        needsMount = true;
-        this.touchEntries();
+      } else {
+        target = priorEntry;
+        if (!target.mounted) {
+          const route = await this.loadResolvedRoute(
+            this.bridge.resolve(target.route.fullPath),
+            attempt,
+          );
+          if (this.isStaleAttempt(attempt)) return null;
+          this.views.revive(target, route);
+          needsMount = true;
+        }
       }
     } else {
       if (!to) return null;
-      const resolved = this.router.resolve(to);
+      const resolved = this.bridge.resolve(to);
       if (resolved.fullPath === from.route.fullPath) return null;
       const route = await this.loadResolvedRoute(resolved, attempt);
-      if (
-        attempt !== this.beginAttemptSequence ||
-        this.mutableTransaction.value
-      )
-        return null;
+      if (this.isStaleAttempt(attempt)) return null;
       const replace =
         options.replace ?? route.meta.native?.siblingHistory === "replace";
-      target = replace ? this.findHistoryEntry(route.fullPath) : undefined;
-      target ??= this.findReusable(route.fullPath);
-      if (target) {
-        needsMount = !target.mounted;
-        target.route = route;
-        target.mounted = true;
-        target.status = "preview";
-        target.synthetic = false;
-        target.lastUsed = now();
-        target.evictionReason = undefined;
-        this.touchEntries();
-      } else {
-        target = entryFor(route, "preview");
-        needsMount = true;
-        this.mutableEntries.value = [...this.mutableEntries.value, target];
-      }
+      const prepared = this.views.prepareForward(route, replace);
+      target = prepared.entry;
+      needsMount = prepared.needsMount;
     }
 
     const presentationRoute = isBack ? from.route : target.route;
@@ -391,14 +247,14 @@ class NativeRouterRuntimeImpl implements NativeRouterRuntime {
         : kind === "sibling"
           ? "slide"
           : "push");
-    const direction: NativeDirection =
+    const direction =
       options.direction ??
       (kind === "pop" || kind === "dismiss"
         ? "back"
         : kind === "present"
           ? "up"
           : kind === "sibling"
-            ? this.siblingDirection(from.route, target.route)
+            ? siblingDirection(from.route, target.route)
             : "forward");
 
     if (isBack) {
@@ -423,10 +279,9 @@ class NativeRouterRuntimeImpl implements NativeRouterRuntime {
         target.route.meta.native?.siblingHistory === "replace",
       sourceRect: options.sourceRect,
     };
-    if (attempt !== this.beginAttemptSequence || this.mutableTransaction.value)
-      return null;
-    this.mutableTransaction.value = transaction;
-    this.emitDiagnostic("transaction-start", {
+    if (this.isStaleAttempt(attempt)) return null;
+    this.transactionState.value = transaction;
+    this.diagnostics.emit("transaction-start", {
       attempt,
       transactionId: transaction.id,
       route: diagnosticRoute(target.route),
@@ -437,20 +292,20 @@ class NativeRouterRuntimeImpl implements NativeRouterRuntime {
         cold: needsMount,
       },
     });
-    if (synthetic) target.synthetic = true;
+
     if (needsMount) {
-      const prepareStarted = now();
-      this.emitDiagnostic("view-prepare-start", {
+      const prepareStarted = monotonicNow();
+      this.diagnostics.emit("view-prepare-start", {
         attempt,
         transactionId: transaction.id,
         route: diagnosticRoute(target.route),
       });
-      await this.prepareMountedView();
-      this.emitDiagnostic("view-prepare-end", {
+      await prepareMountedView();
+      this.diagnostics.emit("view-prepare-end", {
         attempt,
         transactionId: transaction.id,
         route: diagnosticRoute(target.route),
-        duration: now() - prepareStarted,
+        duration: monotonicNow() - prepareStarted,
       });
       if (!this.isCurrent(transaction.id)) return null;
     }
@@ -458,9 +313,9 @@ class NativeRouterRuntimeImpl implements NativeRouterRuntime {
   }
 
   updateInteractive(progress: number, velocity = 0) {
-    const current = this.mutableTransaction.value;
+    const current = this.transactionState.value;
     if (!current || current.phase !== "interactive") return;
-    this.mutableTransaction.value = {
+    this.transactionState.value = {
       ...current,
       progress: Math.max(0, Math.min(1, progress)),
       velocity,
@@ -468,7 +323,7 @@ class NativeRouterRuntimeImpl implements NativeRouterRuntime {
   }
 
   async finishInteractive(forceCommit?: boolean) {
-    const current = this.mutableTransaction.value;
+    const current = this.transactionState.value;
     if (!current) return false;
     const commit =
       forceCommit ?? shouldCommitGesture(current.progress, current.velocity);
@@ -477,26 +332,27 @@ class NativeRouterRuntimeImpl implements NativeRouterRuntime {
       return false;
     }
 
-    this.mutableTransaction.value = { ...current, phase: "committing" };
-    this.emitDiagnostic("commit-start", {
+    this.transactionState.value = { ...current, phase: "committing" };
+    const target = this.views.byKey(current.toKey);
+    this.diagnostics.emit("commit-start", {
       transactionId: current.id,
-      route: this.entryByKey(current.toKey)
-        ? diagnosticRoute(this.entryByKey(current.toKey)!.route)
-        : undefined,
+      route: target ? diagnosticRoute(target.route) : undefined,
     });
     void this.platform?.haptic?.("commit");
-    const navigation = this.commitRoute(current);
+    const navigation = target
+      ? this.bridge.commit(current, target, this.history)
+      : Promise.resolve(true as const);
     this.pendingNavigations.set(current.id, navigation);
     const result = navigation.then(
       (failure) => ({ failed: Boolean(failure) }),
       () => ({ failed: true }),
     );
-    await this.animateProgress(1, current.velocity);
+    await animateProgress(this.transactionState, 1, current.velocity);
     const { failed } = await result;
     this.pendingNavigations.delete(current.id);
     if (!this.isCurrent(current.id)) return !failed;
     if (failed) {
-      await this.animateProgress(0, 0);
+      await animateProgress(this.transactionState, 0, 0);
       if (this.isCurrent(current.id)) this.finalizeCancelled(current, true);
       return false;
     }
@@ -505,59 +361,34 @@ class NativeRouterRuntimeImpl implements NativeRouterRuntime {
   }
 
   async cancelInteractive() {
-    const current = this.mutableTransaction.value;
+    const current = this.transactionState.value;
     if (!current || current.phase !== "interactive") return;
-    this.mutableTransaction.value = { ...current, phase: "cancelled" };
-    await this.animateProgress(0, 0);
+    this.transactionState.value = { ...current, phase: "cancelled" };
+    await animateProgress(this.transactionState, 0, 0);
     if (!this.isCurrent(current.id)) return;
     void this.platform?.haptic?.("cancel");
     this.finalizeCancelled(current);
   }
 
   unload(to: RouteLocationRaw) {
-    const fullPath = this.router.resolve(to).fullPath;
-    const transaction = this.mutableTransaction.value;
-    let unloaded = 0;
-    for (const entry of this.mutableEntries.value) {
-      if (entry.route.fullPath !== fullPath || !entry.mounted) continue;
-      if (entry.key === this.mutableActiveKey.value) continue;
-      if (
-        entry.key === transaction?.fromKey ||
-        entry.key === transaction?.toKey
-      )
-        continue;
-      this.evictEntry(entry, "manual");
-      unloaded += 1;
-    }
-    if (unloaded) this.touchEntries();
-    return unloaded;
+    return this.views.unload(
+      this.bridge.resolve(to).fullPath,
+      this.transactionState.value,
+    );
   }
 
   trimCache(
     options: { includePinned?: boolean; reason?: NativeEvictionReason } = {},
   ) {
-    const reason = options.reason ?? "trimmed";
-    for (const entry of this.mutableEntries.value) {
-      if (
-        entry.key === this.mutableActiveKey.value ||
-        !entry.mounted ||
-        entry.status !== "inactive"
-      )
-        continue;
-      if (!options.includePinned && entry.route.meta.native?.cache === "pin")
-        continue;
-      this.evictEntry(entry, reason);
-    }
-    this.touchEntries();
+    this.views.trim(options);
   }
 
   onDiagnostic(listener: (event: NativeDiagnosticEvent) => void) {
-    this.diagnosticListeners.add(listener);
-    return () => this.diagnosticListeners.delete(listener);
+    return this.diagnostics.subscribe(listener);
   }
 
   registerPresentation(definition: NativePresentationDefinition) {
-    this.presentations.set(definition.name, definition);
+    this.presentations.register(definition);
   }
 
   presentationFor(name: NativePresentationName) {
@@ -565,7 +396,7 @@ class NativeRouterRuntimeImpl implements NativeRouterRuntime {
   }
 
   layerStyle(entry: NativeViewEntry): CSSProperties | undefined {
-    const transaction = this.mutableTransaction.value;
+    const transaction = this.transactionState.value;
     if (!transaction) return undefined;
     const role =
       entry.key === transaction.fromKey
@@ -583,67 +414,24 @@ class NativeRouterRuntimeImpl implements NativeRouterRuntime {
   }
 
   dispose() {
-    this.removeAfterEach?.();
+    this.bridge.dispose();
     this.platformCleanup?.();
     this.memoryPressureCleanup?.();
   }
 
-  private activeEntry() {
-    return this.entryByKey(this.mutableActiveKey.value);
-  }
-
-  private activeIndex() {
-    return this.mutableEntries.value.findIndex(
-      (entry) => entry.key === this.mutableActiveKey.value,
+  private isStaleAttempt(attempt: number) {
+    return (
+      attempt !== this.beginAttemptSequence ||
+      Boolean(this.transactionState.value)
     );
   }
 
-  private entryByKey(key: string) {
-    return this.mutableEntries.value.find((entry) => entry.key === key);
-  }
-
-  private findReusable(fullPath: string) {
-    return [...this.mutableEntries.value]
-      .reverse()
-      .find(
-        (entry) =>
-          entry.route.fullPath === fullPath &&
-          entry.key !== this.mutableActiveKey.value &&
-          !this.mutableHistoryKeys.value.includes(entry.key),
-      );
-  }
-
-  private findHistoryEntry(fullPath: string) {
-    for (const key of [...this.mutableHistoryKeys.value].reverse()) {
-      const entry = this.entryByKey(key);
-      if (entry?.route.fullPath === fullPath) return entry;
-    }
-    return undefined;
-  }
-
-  private siblingDirection(
-    from: RouteLocationNormalizedLoaded,
-    to: RouteLocationNormalizedLoaded,
-  ): NativeDirection {
-    const fromOrder = from.meta.native?.siblingOrder;
-    const toOrder = to.meta.native?.siblingOrder;
-    return typeof fromOrder === "number" &&
-      typeof toOrder === "number" &&
-      toOrder < fromOrder
-      ? "back"
-      : "forward";
-  }
-
-  private touchEntries() {
-    this.mutableEntries.value = [...this.mutableEntries.value];
-  }
-
   private clearTransaction() {
-    this.mutableTransaction.value = null;
+    this.transactionState.value = null;
   }
 
   private isCurrent(id: number) {
-    return this.mutableTransaction.value?.id === id;
+    return this.transactionState.value?.id === id;
   }
 
   private async interruptSettling(transaction: NativeTransaction) {
@@ -660,8 +448,8 @@ class NativeRouterRuntimeImpl implements NativeRouterRuntime {
     );
     this.pendingNavigations.delete(transaction.id);
     if (!this.isCurrent(transaction.id)) return;
-    this.mutableTransaction.value = {
-      ...this.mutableTransaction.value!,
+    this.transactionState.value = {
+      ...this.transactionState.value!,
       progress: failed ? 0 : 1,
       velocity: 0,
       phase: "settling",
@@ -675,348 +463,62 @@ class NativeRouterRuntimeImpl implements NativeRouterRuntime {
     evictTarget = false,
   ) {
     if (!this.isCurrent(transaction.id)) return;
-    const target = this.entryByKey(transaction.toKey);
-    this.emitDiagnostic("transaction-end", {
+    const target = this.views.byKey(transaction.toKey);
+    this.diagnostics.emit("transaction-end", {
       transactionId: transaction.id,
       route: target ? diagnosticRoute(target.route) : undefined,
       details: { outcome: evictTarget ? "rejected" : "cancelled" },
     });
     this.clearTransaction();
     if (evictTarget)
-      this.discardTarget(transaction.toKey, "navigation-rejected");
-    else this.removePreview(transaction.toKey);
-    this.markStatuses();
-    this.enforceCache();
+      this.views.discardTarget(transaction.toKey, "navigation-rejected");
+    else this.views.removePreview(transaction.toKey);
+    this.views.markStatuses(null);
+    this.views.enforceCache();
   }
 
   private finalizeCommitted(transaction: NativeTransaction) {
     if (!this.isCurrent(transaction.id)) return;
-    const target = this.entryByKey(transaction.toKey);
-    if (
-      target &&
-      this.router.currentRoute.value.fullPath !== target.route.fullPath
-    ) {
-      // A redirect is already authoritative; discard only the stale preview.
-      this.emitDiagnostic("transaction-end", {
+    const target = this.views.byKey(transaction.toKey);
+    if (target && this.bridge.currentFullPath() !== target.route.fullPath) {
+      this.diagnostics.emit("transaction-end", {
         transactionId: transaction.id,
         route: diagnosticRoute(target.route),
         details: { outcome: "redirected" },
       });
       this.clearTransaction();
-      this.discardTarget(transaction.toKey, "navigation-rejected");
-      this.markStatuses();
-      this.enforceCache();
+      this.views.discardTarget(transaction.toKey, "navigation-rejected");
+      this.views.markStatuses(null);
+      this.views.enforceCache();
       return;
     }
-    if (target) {
-      target.status = "active";
-      target.synthetic = false;
-      target.committed = true;
-      target.lastUsed = now();
-      this.mutableActiveKey.value = target.key;
-    }
-    this.emitDiagnostic("transaction-end", {
+    if (target) this.views.commitTarget(target);
+    this.diagnostics.emit("transaction-end", {
       transactionId: transaction.id,
       route: target ? diagnosticRoute(target.route) : undefined,
       details: { outcome: "committed" },
     });
     this.clearTransaction();
-    this.markStatuses();
-    this.enforceCache();
-  }
-
-  private async commitRoute(transaction: NativeTransaction) {
-    const target = this.entryByKey(transaction.toKey);
-    if (!target) return true;
-    if (transaction.kind === "pop" || transaction.kind === "dismiss") {
-      if (target.synthetic)
-        return await this.router.replace(target.route.fullPath);
-      return await this.navigateHistory(-1);
-    }
-    if (transaction.replace) {
-      const history = this.mutableHistoryKeys.value;
-      const targetIndex = history.lastIndexOf(target.key);
-      if (targetIndex >= 0 && targetIndex < history.length - 1) {
-        return await this.navigateHistory(targetIndex - (history.length - 1));
-      }
-    }
-    return transaction.replace
-      ? await this.router.replace(target.route.fullPath)
-      : await this.router.push(target.route.fullPath);
-  }
-
-  private async navigateHistory(delta: number) {
-    return await new Promise<NavigationFailure | void>((resolve) => {
-      this.pendingPop = resolve;
-      this.router.go(delta);
-      window.setTimeout(() => {
-        if (this.pendingPop === resolve) {
-          this.pendingPop = undefined;
-          resolve();
-        }
-      }, 1200);
-    });
-  }
-
-  private acceptRoute(
-    to: RouteLocationNormalizedLoaded,
-    _from: RouteLocationNormalizedLoaded,
-  ) {
-    const previousActiveKey = this.mutableActiveKey.value;
-    const transaction = this.mutableTransaction.value;
-    let target = transaction ? this.entryByKey(transaction.toKey) : undefined;
-    if (target && target.route.fullPath !== to.fullPath) target = undefined;
-    if (!transaction) target ??= this.findHistoryEntry(to.fullPath);
-    target ??= this.findReusable(to.fullPath);
-    if (!target && this.activeEntry()?.route.fullPath === to.fullPath)
-      target = this.activeEntry();
-    if (!target) {
-      target = entryFor(to, "active");
-      const activeIndex = this.activeIndex();
-      const head =
-        activeIndex >= 0
-          ? this.mutableEntries.value.slice(0, activeIndex + 1)
-          : this.mutableEntries.value;
-      this.mutableEntries.value = [...head, target];
-    } else {
-      target.route = to;
-      target.presentation ??=
-        to.meta.native?.presentation ?? to.meta.native?.transition;
-      target.mounted = true;
-      target.status = "active";
-      target.committed = true;
-      target.lastUsed = now();
-      target.evictionReason = undefined;
-      this.touchEntries();
-    }
-    if (target.presentation === "sheet" && target.key !== previousActiveKey)
-      target.underlayKey = previousActiveKey || undefined;
-    this.mutableActiveKey.value = target.key;
-    this.acceptHistory(target, transaction);
-    this.markStatuses();
-    if (!transaction) this.enforceCache();
-  }
-
-  private acceptHistory(
-    target: NativeViewEntry,
-    transaction: NativeTransaction | null,
-  ) {
-    const history = this.mutableHistoryKeys.value;
-    if (!history.length) {
-      this.mutableHistoryKeys.value = [target.key];
-      return;
-    }
-    if (transaction?.kind === "pop" || transaction?.kind === "dismiss") {
-      const targetIndex = history.lastIndexOf(target.key);
-      this.mutableHistoryKeys.value =
-        targetIndex >= 0
-          ? history.slice(0, targetIndex + 1)
-          : [...history.slice(0, -1), target.key];
-      return;
-    }
-    if (transaction?.replace) {
-      const targetIndex = history.lastIndexOf(target.key);
-      this.mutableHistoryKeys.value =
-        targetIndex >= 0
-          ? history.slice(0, targetIndex + 1)
-          : [...history.slice(0, -1), target.key];
-      return;
-    }
-    const existingIndex = history.lastIndexOf(target.key);
-    this.mutableHistoryKeys.value = transaction
-      ? [...history, target.key]
-      : existingIndex >= 0
-        ? history.slice(0, existingIndex + 1)
-        : [...history, target.key];
-  }
-
-  private markStatuses() {
-    const transaction = this.mutableTransaction.value;
-    for (const entry of this.mutableEntries.value) {
-      if (entry.key === this.mutableActiveKey.value) entry.status = "active";
-      else if (transaction?.toKey === entry.key && entry.status === "preview")
-        entry.status = "preview";
-      else if (entry.mounted) entry.status = "inactive";
-      else entry.status = "evicted";
-    }
-    this.touchEntries();
-  }
-
-  private removePreview(key: string) {
-    const entry = this.entryByKey(key);
-    if (!entry || entry.key === this.mutableActiveKey.value) return;
-    if (entry.status === "preview" || entry.synthetic) {
-      if (entry.synthetic || !entry.committed) {
-        this.mutableEntries.value = this.mutableEntries.value.filter(
-          (candidate) => candidate.key !== key,
-        );
-      } else {
-        entry.status = "inactive";
-        this.touchEntries();
-      }
-    }
-  }
-
-  private discardTarget(key: string, reason: NativeEvictionReason) {
-    const entry = this.entryByKey(key);
-    if (!entry || entry.key === this.mutableActiveKey.value) return;
-    if (!entry.committed || entry.synthetic) {
-      this.mutableEntries.value = this.mutableEntries.value.filter(
-        (candidate) => candidate.key !== key,
-      );
-      return;
-    }
-    this.evictEntry(entry, reason);
-  }
-
-  private evictEntry(entry: NativeViewEntry, reason: NativeEvictionReason) {
-    if (!entry.mounted || entry.key === this.mutableActiveKey.value) return;
-    entry.mounted = false;
-    entry.status = "evicted";
-    entry.evictionReason = reason;
-    this.totalEvictions += 1;
-    this.lastEviction = { key: entry.key, route: entry.route.fullPath, reason };
-    this.emitDiagnostic("view-evicted", {
-      route: diagnosticRoute(entry.route),
-      details: { reason },
-    });
-  }
-
-  private shouldRetainInactive(entry: NativeViewEntry) {
-    const policy = entry.route.meta.native?.cache;
-    if (policy === false) return false;
-    if (policy === "pin") return true;
-    if (this.mutableHistoryKeys.value.includes(entry.key)) return true;
-    return entry.route.meta.native?.siblingHistory === "replace";
-  }
-
-  private enforceCache() {
-    const protectedUnderlayKeys = new Set<string>();
-    let presentedEntry = this.activeEntry();
-    while (
-      presentedEntry?.presentation === "sheet" &&
-      presentedEntry.underlayKey &&
-      !protectedUnderlayKeys.has(presentedEntry.underlayKey)
-    ) {
-      protectedUnderlayKeys.add(presentedEntry.underlayKey);
-      presentedEntry = this.entryByKey(presentedEntry.underlayKey);
-    }
-    const inactive = this.mutableEntries.value
-      .filter(
-        (entry) =>
-          entry.key !== this.mutableActiveKey.value &&
-          entry.mounted &&
-          entry.status === "inactive",
-      )
-      .sort((a, b) => b.lastUsed - a.lastUsed);
-    for (const entry of inactive) {
-      if (protectedUnderlayKeys.has(entry.key)) continue;
-      if (!this.shouldRetainInactive(entry)) {
-        const reason: NativeEvictionReason =
-          entry.route.meta.native?.cache === false
-            ? "cache-disabled"
-            : "popped";
-        this.evictEntry(entry, reason);
-      }
-    }
-    const retained = inactive.filter(
-      (entry) =>
-        entry.mounted &&
-        entry.route.meta.native?.cache !== "pin" &&
-        !protectedUnderlayKeys.has(entry.key),
-    );
-    for (const entry of retained.slice(this.maxInactive)) {
-      this.evictEntry(entry, "cache-limit");
-    }
-    this.touchEntries();
-  }
-
-  private async prepareMountedView() {
-    await nextTick();
-    if (typeof window === "undefined") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    await new Promise<void>((resolve) =>
-      window.requestAnimationFrame(() => resolve()),
-    );
+    this.views.markStatuses(null);
+    this.views.enforceCache();
   }
 
   private async loadResolvedRoute(
     route: RouteLocationResolved,
     attempt?: number,
   ) {
-    const started = now();
+    const started = monotonicNow();
     const label = diagnosticRoute(route);
-    this.emitDiagnostic("route-load-start", { attempt, route: label });
+    this.diagnostics.emit("route-load-start", { attempt, route: label });
     try {
-      return await loadRouteLocation(route);
+      return await this.bridge.load(route);
     } finally {
-      this.emitDiagnostic("route-load-end", {
+      this.diagnostics.emit("route-load-end", {
         attempt,
         route: label,
-        duration: now() - started,
+        duration: monotonicNow() - started,
       });
     }
-  }
-
-  private emitDiagnostic(
-    type: NativeDiagnosticEventType,
-    event: Omit<NativeDiagnosticEvent, "type" | "timestamp"> = {},
-  ) {
-    if (!this.diagnosticListeners.size) return;
-    const diagnostic = { type, timestamp: now(), ...event };
-    for (const listener of this.diagnosticListeners) listener(diagnostic);
-  }
-
-  private animateProgress(target: number, initialVelocity: number) {
-    const transaction = this.mutableTransaction.value;
-    if (!transaction) return Promise.resolve();
-    if (
-      typeof window === "undefined" ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      this.mutableTransaction.value = {
-        ...transaction,
-        progress: target,
-        velocity: 0,
-        phase: "settling",
-      };
-      return Promise.resolve();
-    }
-    return new Promise<void>((resolve) => {
-      let position = transaction.progress;
-      let velocity = Math.max(-12, Math.min(12, initialVelocity));
-      const timeScale = springTimeScaleForVelocity(initialVelocity);
-      let previous = now();
-      const step = (time: number) => {
-        const live = this.mutableTransaction.value;
-        if (!live || live.id !== transaction.id) return resolve();
-        const elapsed =
-          Math.min(0.032, Math.max(0.001, (time - previous) / 1000)) *
-          timeScale;
-        previous = time;
-        // Substeps keep the spring stable when a high-velocity flick advances
-        // several frames of simulated time in one display frame.
-        const iterations = Math.max(1, Math.ceil(elapsed / (1 / 120)));
-        const dt = elapsed / iterations;
-        for (let iteration = 0; iteration < iterations; iteration += 1) {
-          const displacement = target - position;
-          const acceleration = displacement * 280 - velocity * 30;
-          velocity += acceleration * dt;
-          position += velocity * dt;
-        }
-        const done =
-          Math.abs(target - position) < 0.002 && Math.abs(velocity) < 0.02;
-        this.mutableTransaction.value = {
-          ...live,
-          progress: done ? target : Math.max(0, Math.min(1, position)),
-          velocity,
-          phase: "settling",
-        };
-        if (done) resolve();
-        else requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    });
   }
 }
 
@@ -1024,8 +526,4 @@ export function createNativeRouter(
   options: NativeRouterOptions,
 ): NativeRouterRuntime {
   return new NativeRouterRuntimeImpl(options);
-}
-
-export function isFailedNavigation(value: unknown) {
-  return Boolean(value && isNavigationFailure(value));
 }
