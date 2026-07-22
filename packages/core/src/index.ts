@@ -1,11 +1,11 @@
-export * from './types'
-export * from './runtime'
-export * from './components'
-export * from './profiler'
-import './style.css'
+export * from "./types";
+export * from "./runtime";
+export * from "./components";
+export * from "./profiler";
+import "./style.css";
 
-declare module '@vue/runtime-core' {
+declare module "@vue/runtime-core" {
   interface ComponentCustomProperties {
-    $nativeRouter: import('./types').NativeRouterRuntime
+    $nativeRouter: import("./types").NativeRouterRuntime;
   }
 }

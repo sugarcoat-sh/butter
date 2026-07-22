@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const requestedAt = Date.now()
-await new Promise((resolve) => window.setTimeout(resolve, 1_000))
+await new Promise((resolve) => window.setTimeout(resolve, 3_000))
 const resolutionTime = Date.now() - requestedAt
 </script>
 

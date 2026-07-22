@@ -30,9 +30,14 @@
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
-  padding: 8px max(12px, var(--nvr-safe-right)) calc(8px + var(--nvr-safe-bottom)) max(12px, var(--nvr-safe-left));
+  padding: 8px max(12px, var(--nvr-safe-right))
+    calc(8px + var(--nvr-safe-bottom)) max(12px, var(--nvr-safe-left));
   border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
-  background: color-mix(in srgb, var(--nvr-view-background, #fff) 88%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--nvr-view-background, #fff) 88%,
+    transparent
+  );
   backdrop-filter: blur(24px) saturate(1.6);
 }
 
@@ -48,9 +53,16 @@
   font-weight: 600;
 }
 
-.nvr-native-tab--active { color: var(--nvr-accent); }
-.nvr-native-tab__icon { font-size: 19px; line-height: 1.2; }
+.nvr-native-tab--active {
+  color: var(--nvr-accent);
+}
+.nvr-native-tab__icon {
+  font-size: 19px;
+  line-height: 1.2;
+}
 
 @media (pointer: fine) and (min-width: 900px) {
-  .nvr-native-tabs { border-radius: 18px 18px 0 0; }
+  .nvr-native-tabs {
+    border-radius: 18px 18px 0 0;
+  }
 }

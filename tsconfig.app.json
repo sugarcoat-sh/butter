@@ -12,7 +12,9 @@
     "paths": {
       "@/*": ["./apps/demo/src/*"],
       "@native-vue-router/core": ["./packages/core/src/index.ts"],
-      "@native-vue-router/preset-native": ["./packages/preset-native/src/index.ts"],
+      "@native-vue-router/preset-native": [
+        "./packages/preset-native/src/index.ts"
+      ],
       "@native-vue-router/capacitor": ["./packages/capacitor/src/index.ts"],
       "@native-vue-router/electron": ["./packages/electron/src/index.ts"]
     }
