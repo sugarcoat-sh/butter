@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "../../node_modules/.tmp/origins-demo.tsbuildinfo",
+    "baseUrl": ".",
+    "paths": {
+      "@native-vue-router/core-v2": ["../../packages/core-v2/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.vue"]
+}

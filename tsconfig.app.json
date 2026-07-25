@@ -12,6 +12,7 @@
     "paths": {
       "@/*": ["./apps/demo/src/*"],
       "@native-vue-router/core": ["./packages/core/src/index.ts"],
+      "@native-vue-router/core-v2": ["./packages/core-v2/src/index.ts"],
       "@native-vue-router/preset-native": [
         "./packages/preset-native/src/index.ts"
       ],

@@ -1,0 +1,22 @@
+{
+  "name": "@native-vue-router/origins-demo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --config vite.config.ts --host",
+    "build": "vue-tsc -p tsconfig.json --noEmit && vite build --config vite.config.ts",
+    "preview": "vite preview --config vite.config.ts --host 0.0.0.0 --port 5173"
+  },
+  "dependencies": {
+    "@native-vue-router/core-v2": "0.1.0-experimental.0",
+    "vue": "^3.5.39"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.7",
+    "typescript": "~6.0.2",
+    "vite": "^8.1.1",
+    "vite-plugin-pwa": "^1.1.0",
+    "vue-tsc": "^3.3.5"
+  }
+}
