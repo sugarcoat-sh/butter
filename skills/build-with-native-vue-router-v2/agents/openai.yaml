@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build with Native Vue Router v2"
+  short_description: "Build routeless Vue apps with core-v2"
+  default_prompt: "Use $build-with-native-vue-router-v2 to build this Vue app with routeless, component-owned navigation."

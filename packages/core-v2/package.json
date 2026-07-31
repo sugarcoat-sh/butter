@@ -3,6 +3,11 @@
   "version": "0.1.0-experimental.0",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://git.harvmaster.com/Harvmaster/Native-Router-Vue.git",
+    "directory": "packages/core-v2"
+  },
   "files": [
     "dist",
     "API.md",
