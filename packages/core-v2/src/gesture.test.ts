@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import OriginGestureSurface from "./components/OriginGestureSurface.vue";
 import OriginScene from "./components/OriginScene.vue";
 import { gesture, useOriginGesture } from "./gesture";
-import { back, defineOriginChoreography, forward } from "./motion";
+import { back, defineOriginChoreography, forward, replace } from "./motion";
 import { createOriginScene, originView } from "./scene";
 import type {
   OriginGestureBinding,
@@ -109,6 +109,11 @@ describe("gesture builder", () => {
       placement: "under",
       history: "back",
     });
+    expect(replace(target)).toEqual({
+      target,
+      placement: "above",
+      history: "replace",
+    });
     expect(forward(target, testMotion)).toMatchObject({
       target,
       choreography: testMotion,
@@ -117,6 +122,11 @@ describe("gesture builder", () => {
     expect(back(testMotion)).toMatchObject({
       choreography: testMotion,
       history: "back",
+    });
+    expect(replace(target, testMotion)).toMatchObject({
+      target,
+      choreography: testMotion,
+      history: "replace",
     });
   });
 

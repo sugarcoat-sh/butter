@@ -17,6 +17,8 @@ import EdgePredicateView from "./EdgePredicateView.vue";
 import FirstView from "./FirstView.vue";
 import GalleryView from "./GalleryView.vue";
 import NestedScenesView from "./NestedScenesView.vue";
+import PaymentDetailsView from "./PaymentDetailsView.vue";
+import PartialDrawerPageView from "./PartialDrawerPageView.vue";
 import PlayerView from "./PlayerView.vue";
 
 const origin = useOrigin();
@@ -60,6 +62,10 @@ const openPredicate = () =>
   actionFor(EdgePredicateView, "Predicate Edge", focusPortal);
 const openNestedScenes = () =>
   actionFor(NestedScenesView, "Nested Scenes", focusPortal);
+const openCheckout = () =>
+  actionFor(PaymentDetailsView, "Payment Details", slideLeft);
+const openPartialDrawer = () =>
+  actionFor(PartialDrawerPageView, "Partial Drawer", focusPortal);
 
 const labs = [
   {
@@ -122,6 +128,24 @@ const labs = [
     tags: ["carousel", "nested ownership"],
     action: openNestedScenes,
     accent: "blue",
+  },
+  {
+    number: "08",
+    title: "Replace checkout",
+    description:
+      "Confirm a mock payment, replace its mounted entry, then test where back returns.",
+    tags: ["atomic replace", "history rewrite"],
+    action: openCheckout,
+    accent: "teal",
+  },
+  {
+    number: "09",
+    title: "Partial drawer",
+    description:
+      "Push a connected drawer two-thirds across while the live source occupies the final third.",
+    tags: ["persistent effects", "partial view"],
+    action: openPartialDrawer,
+    accent: "orange",
   },
 ] as const;
 </script>

@@ -155,6 +155,12 @@ export function createOriginScene(
 ): OriginScene {
   const nodes = shallowReactive(new Map<string, SceneNodeState>());
   const operations = shallowReactive(new Map<number, MutableOriginOperation>());
+  /*
+   * A close gesture temporarily removes a connected resting edge to avoid a
+   * visual cycle (page→drawer→page). If that close is cancelled, this map lets
+   * us restore the exact same edge and component instances.
+   */
+  const suspendedPresentations = new Map<number, MutableOriginOperation>();
   const roots = shallowRef<string[]>([]);
   const elements = new Map<string, HTMLElement>();
   let container: HTMLElement | null = null;
@@ -222,6 +228,10 @@ export function createOriginScene(
     switch (action.history ?? "push") {
       case "push":
         return origin.key;
+      case "replace":
+        // Skip the origin in the retained chain. The old entry remains mounted
+        // until commit so an interactive replacement can still be cancelled.
+        return origin.previousNodeKey;
       case "back":
         return origin.previousNodeKey;
     }
@@ -275,9 +285,7 @@ export function createOriginScene(
 
   function visualEffects(nodeKey: string) {
     const result = inheritedEffects(nodeKey);
-    const outgoing = [...operations.values()].find(
-      (operation) => operation.originKey === nodeKey,
-    );
+    const outgoing = visualOutgoingFor(nodeKey);
     if (!outgoing) return result;
     const effects = effectSetFor(outgoing);
     return [
@@ -285,6 +293,12 @@ export function createOriginScene(
       normalizedEffect(effects.frame),
       normalizedEffect(effects.source),
     ];
+  }
+
+  function visualOutgoingFor(nodeKey: string) {
+    return [...operations.values()].find(
+      (operation) => operation.originKey === nodeKey,
+    );
   }
 
   /**
@@ -350,13 +364,15 @@ export function createOriginScene(
 
   function outgoingFor(nodeKey: string) {
     return [...operations.values()].find(
-      (operation) => operation.originKey === nodeKey,
+      (operation) =>
+        operation.originKey === nodeKey && operation.phase !== "finished",
     );
   }
 
   function isNodeInteractive(nodeKey: string) {
     const node = nodes.get(nodeKey);
-    if (!node || node.state === "parked") return false;
+    if (!node || node.state === "parked" || node.state === "exposed")
+      return false;
 
     // A target being cancelled is already scheduled to disappear. A source
     // settling toward commit has ceded new interactions to the retained scene
@@ -407,9 +423,12 @@ export function createOriginScene(
   }
 
   function refreshVisibleState(node: SceneNodeState) {
-    if (node.state === "parked") return;
+    if (node.state === "parked" || node.state === "exposed") return;
+    const incoming = node.incomingOperationId
+      ? operations.get(node.incomingOperationId)
+      : undefined;
     node.state =
-      node.incomingOperationId || outgoingFor(node.key)
+      (incoming && incoming.phase !== "finished") || outgoingFor(node.key)
         ? "transitioning"
         : "active";
   }
@@ -437,8 +456,9 @@ export function createOriginScene(
   /**
    * Finalize a committed operation.
    *
-   * Push keeps the origin mounted and parks it. Back reuses the existing
-   * previous node and removes only the entry being popped.
+   * A normal push parks its origin and collapses the temporary visual edge.
+   * A connected push keeps the edge at progress 1 and leaves the origin
+   * exposed but inert. Replace and back remove the origin.
    */
   function commitOperation(id: number) {
     const operation = operations.get(id);
@@ -447,15 +467,28 @@ export function createOriginScene(
     const target = nodes.get(operation.targetKey);
     if (!origin || !target) return false;
 
+    if (operation.history === "push" && operation.choreography.persistAtRest) {
+      operation.progress = 1;
+      operation.velocity = 0;
+      operation.intent = "commit";
+      operation.phase = "finished";
+      origin.state = "exposed";
+      target.state = "active";
+      refreshVisibleState(target);
+      return true;
+    }
+
     spliceVisualTarget(origin, target);
     operation.phase = "finished";
     operations.delete(operation.id);
+    suspendedPresentations.delete(operation.id);
 
     if (operation.history === "push") {
       origin.incomingOperationId = undefined;
       origin.state = "parked";
     } else {
-      // A committed back pops only the current retained history entry.
+      // Back pops the current entry; replace discards it in favor of the new
+      // target. Both preserve every earlier retained instance.
       removeNode(origin.key);
     }
 
@@ -469,11 +502,22 @@ export function createOriginScene(
     if (!operation) return;
     const origin = nodes.get(operation.originKey);
     const target = nodes.get(operation.entryTargetKey);
+    const suspendedPresentation = suspendedPresentations.get(id);
     operation.phase = "finished";
     operations.delete(id);
+    suspendedPresentations.delete(id);
 
     if (operation.history === "back") {
-      if (target) {
+      if (suspendedPresentation && origin && target) {
+        /*
+         * Put the retained page back into its former parent/root position, then
+         * reconnect the settled page→drawer edge. Both nodes keep their VNodes.
+         */
+        spliceVisualTarget(origin, target);
+        operations.set(suspendedPresentation.id, suspendedPresentation);
+        origin.incomingOperationId = suspendedPresentation.id;
+        target.state = "exposed";
+      } else if (target) {
         target.incomingOperationId = undefined;
         target.state = "parked";
       }
@@ -539,15 +583,15 @@ export function createOriginScene(
   ) {
     const operation = operations.get(id);
     if (!operation) return false;
+    if (operation.phase === "finished") return operation.intent === "commit";
 
     const threshold = operation.choreography.commitThreshold ?? 0.36;
     // const velocityThreshold = operation.choreography.commitVelocity ?? 0.9;
     const shouldCommit =
       options.commit ??
       (operation.progress >= threshold ||
-        (operation.progress >= 0.00 &&
-          operation.velocity >= 0.3));
-          // operation.velocity >= velocityThreshold));
+        (operation.progress >= 0.0 && operation.velocity >= 0.3));
+    // operation.velocity >= velocityThreshold));
 
     // The outcome is known synchronously at release. The target can therefore
     // originate another gesture while this operation is only visually settling.
@@ -568,8 +612,10 @@ export function createOriginScene(
     const origin = nodes.get(originKey);
     if (!origin)
       throw new Error(`Cannot animate from missing origin "${originKey}".`);
-    if (origin.state === "parked")
-      throw new Error(`Cannot animate from parked origin "${originKey}".`);
+    if (origin.state === "parked" || origin.state === "exposed")
+      throw new Error(
+        `Cannot animate from ${origin.state} origin "${originKey}".`,
+      );
     if (outgoingFor(originKey))
       throw new Error(
         `Origin "${originKey}" already has an outgoing operation. ` +
@@ -577,7 +623,12 @@ export function createOriginScene(
       );
 
     const history = action.history ?? "push";
+    if (action.choreography.persistAtRest && history !== "push")
+      throw new Error(
+        "persistAtRest choreographies require retained-history push navigation.",
+      );
     let target: SceneNodeState;
+    let suspendedPresentation: MutableOriginOperation | undefined;
 
     if (history === "back") {
       const previousKey = origin.previousNodeKey;
@@ -606,7 +657,22 @@ export function createOriginScene(
           throw new Error(
             "Cannot go back through an undecided forward operation.",
           );
-        commitOperation(incoming.id);
+        if (incoming.phase !== "finished") commitOperation(incoming.id);
+
+        const connected = operations.get(incoming.id);
+        if (
+          connected?.phase === "finished" &&
+          connected.choreography.persistAtRest
+        ) {
+          /*
+           * Re-root A→page→drawer as A→drawer before adding drawer→page.
+           * The reverse choreography starts at the same visual endpoints.
+           */
+          operations.delete(connected.id);
+          spliceVisualTarget(retainedTarget, origin);
+          retainedTarget.incomingOperationId = undefined;
+          suspendedPresentation = connected;
+        }
       }
 
       if (outgoingFor(retainedTarget.key))
@@ -645,6 +711,8 @@ export function createOriginScene(
       originRect: elementRect(elements.get(originKey)),
     });
     operations.set(operation.id, operation);
+    if (suspendedPresentation)
+      suspendedPresentations.set(operation.id, suspendedPresentation);
 
     // Let Vue mount the target before measuring it. Gesture composables buffer
     // pointer progress while this short preparation step is pending.
@@ -682,7 +750,10 @@ export function createOriginScene(
         })) as readonly OriginSceneNode[],
     ),
     operations: computed(
-      () => [...operations.values()] as readonly OriginOperation[],
+      () =>
+        [...operations.values()].filter(
+          (operation) => operation.phase !== "finished",
+        ) as readonly OriginOperation[],
     ),
     roots,
     contextFor,

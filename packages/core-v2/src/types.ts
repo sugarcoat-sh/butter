@@ -48,9 +48,11 @@ export type OriginOperationIntent = "undecided" | "commit" | "cancel";
  * Controls how an operation participates in retained instance history.
  *
  * - `push`: create a target whose previous entry is the mounted origin.
+ * - `replace`: create a target that inherits the origin's previous entry, then
+ *   remove the origin on commit.
  * - `back`: reuse the mounted previous entry and pop the origin on commit.
  */
-export type OriginHistoryMode = "push" | "back";
+export type OriginHistoryMode = "push" | "replace" | "back";
 
 /**
  * The target's stacking relationship to its origin while an operation exists.
@@ -62,9 +64,12 @@ export type OriginPlacement = "above" | "under";
  *
  * - `active`: currently exposed for normal interaction.
  * - `transitioning`: participating in at least one live operation edge.
+ * - `exposed`: retained and visually presented behind/beside the active entry,
+ *   but inert.
  * - `parked`: retained in history but visually hidden and inert.
  */
-export type OriginSceneNodeState = "active" | "transitioning" | "parked";
+export type OriginSceneNodeState =
+  "active" | "transitioning" | "exposed" | "parked";
 
 /** A rectangle measured in viewport CSS pixels. */
 export interface OriginRect {
@@ -172,13 +177,27 @@ export interface OriginChoreography {
    * @defaultValue `0.9`
    */
   readonly commitVelocity?: number;
+  /**
+   * Keep this choreography's progress-`1` effects connected after a committed
+   * push instead of collapsing the edge and hiding its source.
+   *
+   * This is intended for partial presentations such as drawers and inspectors
+   * where part of the retained source remains visible beside the target. The
+   * source remains mounted, visible, and inert. A back operation temporarily
+   * suspends the resting edge; cancelling back restores it.
+   *
+   * Only retained-history `push` actions support connected resting effects.
+   *
+   * @defaultValue `false`
+   */
+  readonly persistAtRest?: boolean;
 }
 
 /** A complete request to create and animate a target view from an origin. */
 export interface OriginAction {
   /**
-   * Recipe for a newly created target. A back action omits this because the
-   * scene resolves its already-mounted previous entry.
+   * Recipe for a newly created push or replacement target. A back action omits
+   * this because the scene resolves its already-mounted previous entry.
    */
   readonly target?: OriginView;
   /** Visual relationship applied to the source, target, and shared frame. */
@@ -206,8 +225,8 @@ export interface OriginAction {
  */
 export interface OriginNavigationIntent {
   /**
-   * Recipe for a newly created target. Back navigation omits this because the
-   * scene resolves the retained previous instance.
+   * Recipe for a newly created push or replacement target. Back navigation
+   * omits this because the scene resolves the retained previous instance.
    */
   readonly target?: OriginView;
   /** Target stacking relationship while the gesture operation is visible. */
@@ -234,7 +253,11 @@ export interface OriginSceneNode {
   readonly previousNodeKey?: string;
   /** Current visibility/lifecycle role of this mounted instance. */
   readonly state: OriginSceneNodeState;
-  /** Live operation currently positioning this node as its target. */
+  /**
+   * Operation edge positioning this node as its target. This may identify a
+   * connected resting edge that is intentionally absent from live-operation
+   * diagnostics.
+   */
   readonly incomingOperationId?: number;
 }
 
@@ -341,8 +364,8 @@ export interface OriginScene {
    * Create a forward target or reveal a retained back target, then return
    * manual control of its operation.
    *
-   * @throws If the origin is missing, parked, or already owns an outgoing
-   * operation.
+   * @throws If the origin is missing, parked/exposed and inert, or already owns
+   * an outgoing operation.
    */
   begin(
     originKey: string,

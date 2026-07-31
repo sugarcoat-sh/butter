@@ -154,6 +154,57 @@ export const fall = defineOriginChoreography({
 });
 
 /**
+ * A connected presentation rather than a full-screen route replacement.
+ *
+ * At rest the page has moved right by two thirds, leaving its left third
+ * visible in the exposed rail. `persistAtRest` keeps these progress-1 effects
+ * connected after commit instead of parking and hiding the page.
+ */
+export const partialDrawerOpen = defineOriginChoreography({
+  name: "partial-drawer-open",
+  persistAtRest: true,
+  commitThreshold: 0.28,
+  commitVelocity: 0.68,
+  effects: ({ progress }) => ({
+    source: {
+      transform: `translate3d(${percent(progress * (2 / 3))}, 0, 0)`,
+      style: {
+        filter: `brightness(${1 - progress * 0.22})`,
+      },
+    },
+    target: {
+      transform: `translate3d(${percent((progress - 1) * (2 / 3))}, 0, 0)`,
+      opacity: 0.35 + progress * 0.65,
+      style: {
+        boxShadow: `24px 0 70px rgb(0 0 0 / ${progress * 0.36})`,
+      },
+    },
+  }),
+});
+
+/** Reciprocal close motion for the connected two-thirds drawer. */
+export const partialDrawerClose = defineOriginChoreography({
+  name: "partial-drawer-close",
+  commitThreshold: 0.28,
+  commitVelocity: 0.68,
+  effects: ({ progress }) => ({
+    source: {
+      transform: `translate3d(${percent(progress * (-2 / 3))}, 0, 0)`,
+      opacity: 1 - progress * 0.65,
+      style: {
+        boxShadow: `24px 0 70px rgb(0 0 0 / ${(1 - progress) * 0.36})`,
+      },
+    },
+    target: {
+      transform: `translate3d(${percent((1 - progress) * (2 / 3))}, 0, 0)`,
+      style: {
+        filter: `brightness(${0.78 + progress * 0.22})`,
+      },
+    },
+  }),
+});
+
+/**
  * Reveal a full-screen overlay from above while its actual dialog remains
  * anchored to the left. The gesture's custom start predicate lives in the
  * originating view; choreography remains concerned only with movement.

@@ -56,7 +56,8 @@ export interface OriginNavigationActionOptions {
   /**
    * Target stacking relationship during the operation.
    *
-   * @defaultValue `"above"` for {@link forward}, `"under"` for {@link back}
+   * @defaultValue `"above"` for {@link forward} and {@link replace}, `"under"`
+   * for {@link back}
    */
   placement?: OriginPlacement;
 }
@@ -132,6 +133,50 @@ export function forward(
     target,
     placement: choreographyOrOptions.placement ?? "above",
     history: "push",
+  };
+}
+
+/**
+ * Create a retained-history replacement intent or complete action.
+ *
+ * The target inherits the origin's previous mounted entry instead of retaining
+ * the origin itself. A commit unmounts the origin and activates the target, so
+ * a later {@link back} skips the replaced entry. A cancellation removes the
+ * proposed target and restores the origin unchanged.
+ *
+ * Omit choreography when declaring `.navigate()` inside a gesture builder;
+ * provide choreography when passing the result directly to `begin()` or
+ * `perform()`.
+ *
+ * @param target - View recipe created for the replacement.
+ * @param options - Stacking options for an animation-free navigation intent.
+ * @returns An animation-free replacement intent for use with a gesture builder.
+ */
+export function replace(
+  target: OriginView,
+  options?: OriginNavigationActionOptions,
+): OriginNavigationIntent;
+export function replace(
+  target: OriginView,
+  choreography: OriginChoreography,
+  options?: OriginNavigationActionOptions,
+): OriginAction;
+export function replace(
+  target: OriginView,
+  choreographyOrOptions:
+    OriginChoreography | OriginNavigationActionOptions = {},
+  options: OriginNavigationActionOptions = {},
+): OriginAction | OriginNavigationIntent {
+  if (isChoreography(choreographyOrOptions)) {
+    return originAction(target, choreographyOrOptions, {
+      placement: options.placement ?? "above",
+      history: "replace",
+    });
+  }
+  return {
+    target,
+    placement: choreographyOrOptions.placement ?? "above",
+    history: "replace",
   };
 }
 

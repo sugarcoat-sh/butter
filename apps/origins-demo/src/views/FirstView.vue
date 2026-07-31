@@ -31,13 +31,11 @@ const createSecond = () => above(secondView(), slideLeft);
 const goBack = (context: OriginContext) =>
   context.canGoBack ? back(slideRight) : null;
 
-const forwardGesture = gesture.to
-  .left()
+const forwardGesture = gesture
+  .to.left()
   .navigate(() => above(secondView()))
   .animate(slideLeft);
 const backGesture = gesture
-  // .from.left("clamp(24px, 8%, 64px)")
-  // .from.left("20%")
   .to.right()
   .navigate((context) => (context.canGoBack ? back() : null))
   .animate(slideRight);
