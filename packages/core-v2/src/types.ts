@@ -1,5 +1,12 @@
 import type { Component, ComputedRef, CSSProperties, ShallowRef } from "vue";
 
+export type PropsOf<T> =
+  T extends abstract new (...args: any[]) => { $props: infer P }
+    ? P
+    : T extends (props: infer P, ...args: any[]) => any
+      ? P
+      : never;
+
 /**
  * A view is a recipe for creating a Vue component, not a mounted instance.
  *
@@ -9,12 +16,13 @@ import type { Component, ComputedRef, CSSProperties, ShallowRef } from "vue";
  * @typeParam Props - The props accepted by the component recipe.
  */
 export interface OriginView<
-  Props extends Record<string, unknown> = Record<string, unknown>,
+  T extends Component = Component,
+  // Props extends Record<string, unknown> = Record<string, unknown>,
 > {
   /** The Vue component definition that will be mounted for this recipe. */
-  readonly component: Component;
+  readonly component: T;
   /** Props passed to the component when the recipe is mounted. */
-  readonly props?: Readonly<Props>;
+  readonly props?: Readonly<PropsOf<T>>;
   /**
    * A developer-facing recipe identity used in diagnostics and as the prefix
    * of generated scene-node keys. It does not make Vue reuse an instance.

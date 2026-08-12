@@ -24,6 +24,7 @@ import type {
   OriginSceneNode,
   OriginSceneNodeState,
   OriginView,
+  PropsOf,
 } from "./types";
 
 interface SceneNodeState {
@@ -79,12 +80,12 @@ let viewSequence = 0;
  * ```
  */
 export function originView<
-  Props extends Record<string, unknown> = Record<string, unknown>,
+  T extends Component = Component,
 >(
-  component: Component,
-  props?: Props,
+  component: T,
+  props?: PropsOf<T>,
   options: OriginViewOptions = {},
-): OriginView<Props> {
+): OriginView<T> {
   const inferredName =
     options.name ??
     (typeof component === "object" && "name" in component
