@@ -14,6 +14,7 @@ import {
   type OriginEffect,
   type OriginEffectSet,
   type OriginOperationIntent,
+  type OriginOperationPhase,
 } from "../choreography";
 import type { OriginAction, OriginView } from "../navigation";
 import {
@@ -24,7 +25,12 @@ import {
   windowRect,
   type OriginRect,
 } from "../shared";
-import { SceneGraph, shouldCommit, type SceneNodeRecord } from "./graph";
+import {
+  OriginSceneError,
+  SceneGraph,
+  shouldCommit,
+  type SceneNodeRecord,
+} from "./graph";
 import type {
   CreateOriginSceneOptions,
   MutableOriginOperation,
@@ -277,6 +283,12 @@ class Scene implements OriginScene {
    * operation's progress, phase, intent, rects, or the viewport change, so
    * nodes sharing an edge do not evaluate its choreography again.
    */
+  /** The latest release (finish call) of each operation. */
+  private readonly releases = new WeakMap<MutableOriginOperation, object>();
+  private readonly outcomes = new WeakMap<
+    MutableOriginOperation,
+    { promise: Promise<boolean>; resolve(committed: boolean): void }
+  >();
   private readonly effectSets = new WeakMap<
     MutableOriginOperation,
     ComputedRef<OriginEffectSet>
@@ -334,25 +346,73 @@ class Scene implements OriginScene {
   /**
    * Fix an operation's outcome, settle it, and rewrite the graph.
    *
+   * Calling `update()` while an operation settles "catches" it: the spring
+   * stops and progress is under control again. A later `finish()` then
+   * decides the outcome; every earlier, interrupted `finish()` resolves with
+   * that final outcome instead of applying its own.
+   *
    * @internal Called through {@link OperationHandle}.
    */
-  async finish(id: number, options: OriginFinishOptions = {}) {
+  finish(id: number, options: OriginFinishOptions = {}): Promise<boolean> {
     const operation = this.graph.operation(id);
-    if (!operation) return false;
-    if (operation.phase === "finished") return operation.intent === "commit";
+    if (!operation) return Promise.resolve(false);
+    if (operation.phase === "finished")
+      return Promise.resolve(operation.intent === "commit");
+    const release = {};
+    this.releases.set(operation, release);
+    return this.release(operation, release, options);
+  }
 
+  private async release(
+    operation: MutableOriginOperation,
+    release: object,
+    options: OriginFinishOptions,
+  ): Promise<boolean> {
     // The outcome is fixed at release, so the target can originate another
     // operation while this one is only visually settling.
     const commit = shouldCommit(operation, options);
     operation.intent = commit ? "commit" : "cancel";
     operation.phase = "settling";
-    await this.settle(id, commit ? 1 : 0, options.animate ?? true);
+    const current = () =>
+      this.releases.get(operation) === release &&
+      operation.phase === "settling";
+    await this.settle(
+      operation,
+      commit ? 1 : 0,
+      options.animate ?? true,
+      current,
+    );
 
+    const outcome = this.outcomeOf(operation);
     // A later operation may already have finalized this edge.
-    if (!this.graph.operation(id)) return commit;
-    if (commit) return this.graph.commit(id);
-    this.graph.cancel(id);
-    return false;
+    const finished = (operation.phase as OriginOperationPhase) === "finished";
+    if (!this.graph.operation(operation.id) || finished) {
+      const committed = this.graph.operation(operation.id)
+        ? operation.intent === "commit"
+        : commit;
+      outcome.resolve(committed);
+      return committed;
+    }
+    // Caught by update() or superseded by a later finish().
+    if (!current()) return outcome.promise;
+
+    const committed = commit
+      ? this.graph.commit(operation.id)
+      : (this.graph.cancel(operation.id), false);
+    outcome.resolve(committed);
+    return committed;
+  }
+
+  /** Resolves with an operation's final outcome, whichever release decides. */
+  private outcomeOf(operation: MutableOriginOperation) {
+    let outcome = this.outcomes.get(operation);
+    if (!outcome) {
+      let resolve!: (committed: boolean) => void;
+      const promise = new Promise<boolean>((done) => (resolve = done));
+      outcome = { promise, resolve };
+      this.outcomes.set(operation, outcome);
+    }
+    return outcome;
   }
 
   registerElement(nodeKey: string, element: HTMLElement | null): void {
@@ -381,10 +441,17 @@ class Scene implements OriginScene {
     return this.graph.isInteractive(nodeKey);
   }
 
-  /** Move an operation to 0 or 1, animated unless motion is disabled. */
-  private async settle(id: number, target: 0 | 1, animate: boolean) {
-    const operation = this.graph.operation(id);
-    if (!operation) return;
+  /**
+   * Move an operation to 0 or 1, animated unless motion is disabled. The
+   * spring stops early once `current()` reports the release was caught or
+   * superseded.
+   */
+  private async settle(
+    operation: MutableOriginOperation,
+    target: 0 | 1,
+    animate: boolean,
+    current: () => boolean,
+  ) {
     if (!animate || prefersReducedMotion()) {
       operation.progress = target;
       operation.velocity = 0;
@@ -392,10 +459,9 @@ class Scene implements OriginScene {
     }
     const from = { position: operation.progress, velocity: operation.velocity };
     await runSpring(from, target, (progress, velocity) => {
-      const live = this.graph.operation(id);
-      if (!live) return false;
-      live.progress = progress;
-      live.velocity = velocity;
+      if (!this.graph.operation(operation.id) || !current()) return false;
+      operation.progress = progress;
+      operation.velocity = velocity;
       return true;
     });
   }
@@ -533,7 +599,10 @@ export const originNodeScopeKey: InjectionKey<OriginNodeScope> =
 export function useOrigin(): UseOrigin {
   const scope = inject(originNodeScopeKey);
   if (!scope)
-    throw new Error("useOrigin() must be called inside an <OriginScene> view.");
+    throw new OriginSceneError(
+      "outside-scene",
+      "useOrigin() must be called inside an <OriginScene> view.",
+    );
 
   const { scene, nodeKey } = scope;
   const context = computed(() => scene.contextFor(nodeKey));

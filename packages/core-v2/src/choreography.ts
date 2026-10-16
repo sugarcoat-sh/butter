@@ -115,11 +115,11 @@ export interface OriginChoreography {
    */
   readonly commitThreshold?: number;
   /**
-   * Reserved: normalized positive release velocity intended to commit a
-   * deliberate flick.
+   * Release velocity, in progress units per second, that commits a flick
+   * regardless of progress. Velocity is normalized by the gesture host's
+   * size, so `1` means one full host width (or height) per second.
    *
-   * The scene currently commits any release whose velocity is at least `0.3`,
-   * regardless of this value. See `FLICK_COMMIT_VELOCITY` in the scene module.
+   * @defaultValue `0.3`
    */
   readonly commitVelocity?: number;
   /**
