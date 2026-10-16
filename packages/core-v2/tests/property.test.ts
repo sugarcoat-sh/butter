@@ -23,9 +23,9 @@ import {
   under,
   type OriginAction,
   type OriginOperationHandle,
-} from ".";
-import type { SceneGraph } from "./scene/graph";
-import type { OriginScene as Scene } from "./scene/types";
+} from "../src";
+import type { SceneGraph } from "../src/scene/graph";
+import type { OriginScene as Scene } from "../src/scene/types";
 
 const SEEDS = Number(process.env.PROPERTY_SEEDS ?? 60);
 

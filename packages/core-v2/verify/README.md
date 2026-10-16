@@ -15,6 +15,6 @@ ONLY=rewrite npx vitest bench --run --config packages/core-v2/verify/vitest.conf
 Run each implementation in its own process with `ONLY=`; running both in one
 process biases whichever runs second.
 
-Behavioural verification lives with the unit tests: `src/property.test.ts`
+Behavioural verification lives with the unit tests: `tests/property.test.ts`
 drives random operation sequences and pointer streams and checks the scene's
 structural invariants after every step. Set `PROPERTY_SEEDS` to run more.

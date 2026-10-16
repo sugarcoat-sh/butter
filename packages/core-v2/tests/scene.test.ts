@@ -18,7 +18,7 @@ import {
   originView,
   replace,
   under,
-} from ".";
+} from "../src";
 
 const mountedApps: Array<ReturnType<typeof createApp>> = [];
 

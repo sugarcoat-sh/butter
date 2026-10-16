@@ -19,7 +19,7 @@ import {
   originView,
   useOriginGesture,
   type OriginGestureDefinition,
-} from ".";
+} from "../src";
 
 const apps: Array<ReturnType<typeof createApp>> = [];
 afterEach(() => {

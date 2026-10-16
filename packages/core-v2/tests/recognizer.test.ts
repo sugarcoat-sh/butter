@@ -19,8 +19,8 @@ import {
   OriginSceneError,
   originView,
   type OriginGestureDefinition,
-} from ".";
-import { shouldCommit } from "./scene/graph";
+} from "../src";
+import { shouldCommit } from "../src/scene/graph";
 
 const apps: Array<ReturnType<typeof createApp>> = [];
 afterEach(() => {

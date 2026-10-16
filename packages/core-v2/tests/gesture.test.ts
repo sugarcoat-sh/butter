@@ -13,7 +13,7 @@ import {
   useOriginGesture,
   type OriginGestureBinding,
   type OriginGestureCompletionContext,
-} from ".";
+} from "../src";
 
 const mountedApps: Array<ReturnType<typeof createApp>> = [];
 
