@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { useOriginGesture } from "../gesture";
-import type { OriginGestureProps } from "../types";
+import { useOriginGesture } from "../gesture/useOriginGesture";
+import type { OriginGestureProps } from "./types";
 
 defineOptions({ name: "OriginGesture", inheritAttrs: false });
 
@@ -12,7 +11,8 @@ const props = withDefaults(defineProps<OriginGestureProps>(), {
 /*
  * This convenience component makes the declaration live exactly where the
  * developer writes it. `useOriginGesture()` is also public for components that
- * cannot accept an extra wrapper element.
+ * cannot accept an extra wrapper element. Props are read once, at setup; the
+ * legacy `action` prop is read lazily so it may change.
  */
 const gesture = useOriginGesture(
   props.gesture ?? {
@@ -22,7 +22,6 @@ const gesture = useOriginGesture(
     action: (context) => props.action?.(context),
   },
 );
-const touchStyle = computed(() => gesture.style);
 </script>
 
 <template>
@@ -30,7 +29,7 @@ const touchStyle = computed(() => gesture.style);
     :is="as"
     v-bind="$attrs"
     class="nvo-gesture"
-    :style="touchStyle"
+    :style="gesture.style"
     @pointerdown="gesture.onPointerdown"
     @pointermove="gesture.onPointermove"
     @pointerup="gesture.onPointerup"

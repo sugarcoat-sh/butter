@@ -553,7 +553,10 @@ When `finish()` does not explicitly override the decision, a target commits
 when either:
 
 - `progress >= commitThreshold`, default `0.36`; or
-- `progress >= 0.06` and `velocity >= commitVelocity`, default `0.9`.
+- release `velocity >= 0.3` progress units per second, at any progress.
+
+`commitVelocity` is accepted on choreographies but is not currently consulted;
+the flick threshold is the fixed `0.3` above.
 
 The operation's intent becomes final before its spring settles.
 

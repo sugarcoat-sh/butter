@@ -1,14 +1,19 @@
 import { createApp, defineComponent, h, nextTick, type Component } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import OriginGestureSurface from "./components/OriginGestureSurface.vue";
-import OriginScene from "./components/OriginScene.vue";
-import { gesture, useOriginGesture } from "./gesture";
-import { back, defineOriginChoreography, forward, replace } from "./motion";
-import { createOriginScene, originView } from "./scene";
-import type {
-  OriginGestureBinding,
-  OriginGestureCompletionContext,
-} from "./types";
+import {
+  back,
+  createOriginScene,
+  defineOriginChoreography,
+  forward,
+  gesture,
+  OriginGestureSurface,
+  OriginScene,
+  originView,
+  replace,
+  useOriginGesture,
+  type OriginGestureBinding,
+  type OriginGestureCompletionContext,
+} from ".";
 
 const mountedApps: Array<ReturnType<typeof createApp>> = [];
 

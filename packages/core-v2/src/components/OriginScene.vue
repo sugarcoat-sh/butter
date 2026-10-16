@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watchEffect } from "vue";
-import type { OriginSceneProps } from "../types";
+import type { OriginSceneProps } from "./types";
 import OriginNodeHost from "./OriginNodeHost.vue";
 
 defineOptions({ name: "OriginScene" });

@@ -292,6 +292,26 @@ flat host.
 “Y is Z's origin” is a coordinate and retained-history relationship, not Vue
 component ancestry.
 
+## Source layout
+
+The package is layered; each layer depends only on the ones above it.
+
+| Directory       | Responsibility                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| `shared/`       | Geometry and environment helpers                                                                        |
+| `view/`         | `originView()` component recipes                                                                        |
+| `choreography/` | Effect types, `defineOriginChoreography()`, presets, and `composeEffects()` style compositing           |
+| `actions/`      | `forward()`, `back()`, `replace()`, `above()`, `under()`, `originAction()`                              |
+| `scene/`        | `graph.ts` storage, `transitions.ts` history rules, `compositor.ts` styles, `spring.ts` settling motion |
+| `composables/`  | `useOrigin()` and the node-scope injection key                                                          |
+| `gesture/`      | Builder, definition→policy normalization, start admission, pointer tracking, and the recognizer         |
+| `components/`   | `OriginScene`, `OriginGesture`, `OriginGestureSurface`, and the internal node host                      |
+
+`createOriginScene()` wires the scene modules together: the graph holds nodes
+and operation edges, transitions rewrite it synchronously when operations
+begin, commit, or cancel, and the scene adds the asynchronous parts (waiting
+for Vue to mount a target, measuring, and running the settling spring).
+
 ## Current experimental boundaries
 
 - One operation creates one target. Chaining operations already permits any

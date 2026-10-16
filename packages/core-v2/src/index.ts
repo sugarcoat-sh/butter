@@ -5,14 +5,50 @@
  * origin-relative operation frames. It does not depend on Vue Router or choose
  * a globally active view.
  *
+ * Layers, from the bottom up:
+ *
+ * - `view/`         component recipes (`originView`)
+ * - `choreography/` visual effects, presets, and effect compositing
+ * - `actions/`      navigation intents and actions (`forward`, `back`, …)
+ * - `scene/`        graph storage, transitions, compositor, settling spring
+ * - `composables/`  node-scoped access to the owning scene (`useOrigin`)
+ * - `gesture/`      builder, pointer tracking, and recognition
+ * - `components/`   Vue renderers and gesture hosts
+ *
  * @packageDocumentation
  */
 
-export * from "./types";
-export * from "./scene";
-export * from "./motion";
-export * from "./gesture";
-export * from "./lifecycle";
+export type { OriginRect } from "./shared/geometry";
+
+export type * from "./view/types";
+export { originView } from "./view/originView";
+
+export type * from "./choreography/types";
+export { defineOriginChoreography } from "./choreography/define";
+export { normalizedEffect } from "./choreography/compose";
+export { fade, slideLeft, slideRight } from "./choreography/presets";
+
+export type * from "./actions/types";
+export {
+  above,
+  back,
+  forward,
+  originAction,
+  replace,
+  under,
+} from "./actions/actions";
+
+export type * from "./scene/types";
+export { createOriginScene } from "./scene/createOriginScene";
+
+export type { OriginNodeScope, UseOrigin } from "./composables/useOrigin";
+export { originNodeScopeKey, useOrigin } from "./composables/useOrigin";
+
+export type * from "./gesture/types";
+export { gesture } from "./gesture/builder";
+export { useOriginGesture } from "./gesture/useOriginGesture";
+
+export type * from "./components/types";
 
 /**
  * Convenience component that binds one `useOriginGesture()` recognizer to a

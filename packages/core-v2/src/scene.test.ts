@@ -8,16 +8,17 @@ import {
   type Component,
 } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
-import OriginScene from "./components/OriginScene.vue";
 import {
   above,
   back,
+  createOriginScene,
   defineOriginChoreography,
   forward,
+  OriginScene,
+  originView,
   replace,
   under,
-} from "./motion";
-import { createOriginScene, originView } from "./scene";
+} from ".";
 
 const mountedApps: Array<ReturnType<typeof createApp>> = [];
 
@@ -221,9 +222,6 @@ describe("origin-relative scene graph", () => {
         onUnmounted(() => {
           xUnmounts += 1;
         });
-        defineProps<{
-          message: string;
-        }>();
         return () =>
           h(
             "div",

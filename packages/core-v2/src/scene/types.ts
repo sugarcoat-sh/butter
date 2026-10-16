@@ -1,0 +1,220 @@
+import type { ComputedRef, CSSProperties, ShallowRef } from "vue";
+import type {
+  OriginAction,
+  OriginHistoryMode,
+  OriginPlacement,
+} from "../actions/types";
+import type {
+  OriginChoreography,
+  OriginOperationIntent,
+  OriginOperationPhase,
+} from "../choreography/types";
+import type { OriginRect } from "../shared/geometry";
+import type { OriginView } from "../view/types";
+
+/**
+ * Visibility/lifecycle role of a mounted scene node.
+ *
+ * - `active`: currently exposed for normal interaction.
+ * - `transitioning`: participating in at least one live operation edge.
+ * - `exposed`: retained and visually presented behind/beside the active entry,
+ *   but inert.
+ * - `parked`: retained in history but visually hidden and inert.
+ */
+export type OriginSceneNodeState =
+  "active" | "transitioning" | "exposed" | "parked";
+
+/**
+ * Read-only diagnostic representation of one mounted scene node.
+ *
+ * A node corresponds to one currently mounted Vue component instance.
+ */
+export interface OriginSceneNode {
+  /** Unique identity for this particular mounted scene node. */
+  readonly key: string;
+  /** Monotonically increasing creation order within the scene. */
+  readonly sequence: number;
+  /** Recipe used to create the node's component. */
+  readonly view: OriginView;
+  /** Recipes for the retained instance chain preceding this node. */
+  readonly history: readonly OriginView[];
+  /** Key of the retained mounted entry immediately before this node. */
+  readonly previousNodeKey?: string;
+  /** Current visibility/lifecycle role of this mounted instance. */
+  readonly state: OriginSceneNodeState;
+  /**
+   * Operation edge positioning this node as its target. This may identify a
+   * connected resting edge that is intentionally absent from live-operation
+   * diagnostics.
+   */
+  readonly incomingOperationId?: number;
+}
+
+/** Read-only diagnostic representation of one live operation edge. */
+export interface OriginOperation {
+  /** Unique, monotonically increasing operation identity within the scene. */
+  readonly id: number;
+  /** Key of the mounted component that originated the operation. */
+  readonly originKey: string;
+  /** Key of the newly created or retained target component. */
+  readonly targetKey: string;
+  /** Original history entry targeted before visual-edge rewrites. */
+  readonly entryTargetKey: string;
+  /** Choreography currently calculating this edge's effects. */
+  readonly choreography: OriginChoreography;
+  /** Target stacking relationship to the origin. */
+  readonly placement: OriginPlacement;
+  /** Retained-history behavior performed if this operation commits. */
+  readonly history: OriginHistoryMode;
+  /** Normalized progress in the inclusive range `0..1`. */
+  readonly progress: number;
+  /** Latest normalized velocity in progress units per second. */
+  readonly velocity: number;
+  /** Current operation lifecycle phase. */
+  readonly phase: OriginOperationPhase;
+  /** Selected operation outcome. */
+  readonly intent: OriginOperationIntent;
+}
+
+/**
+ * Node-local information supplied to component-owned action factories.
+ *
+ * There is deliberately no global `current` or `active` view. The component
+ * handling the event is the origin represented by this context.
+ */
+export interface OriginContext {
+  /** Unique key of the mounted node that owns the interaction. */
+  readonly nodeKey: string;
+  /** Recipe used to create the origin node. */
+  readonly view: OriginView;
+  /** Whether this retained history entry has a mounted previous instance. */
+  readonly canGoBack: boolean;
+  /** Recipe belonging to the retained previous instance, when available. */
+  readonly previous?: OriginView;
+  /** Recipes belonging to all retained instances preceding this node. */
+  readonly history: readonly OriginView[];
+}
+
+/** Options controlling how a manually managed operation is resolved. */
+export interface OriginFinishOptions {
+  /**
+   * Override the choreography's progress/velocity decision. Omit it to use the
+   * choreography's commit thresholds.
+   */
+  commit?: boolean;
+  /**
+   * Whether to run the settling spring before finalizing the graph.
+   *
+   * @defaultValue `true`
+   */
+  animate?: boolean;
+}
+
+/** Imperative controller for one mounted, live operation edge. */
+export interface OriginOperationHandle {
+  /** Identity of the live operation controlled by this handle. */
+  readonly id: number;
+  /** Key of the source node that created the operation. */
+  readonly originKey: string;
+  /** Key of the newly mounted or retained target node. */
+  readonly targetKey: string;
+  /**
+   * Set interactive progress and optional velocity.
+   *
+   * Progress is clamped to `0..1`. Velocity is normalized to progress units
+   * per second and is used by the choreography's flick threshold.
+   */
+  update(progress: number, velocity?: number): void;
+  /**
+   * Select commit/cancel, run the settling spring, and finalize the scene.
+   *
+   * @returns `true` when the target was retained, otherwise `false`.
+   */
+  finish(options?: OriginFinishOptions): Promise<boolean>;
+  /** Cancel the operation and remove its target branch. */
+  cancel(options?: Pick<OriginFinishOptions, "animate">): Promise<void>;
+}
+
+/** Options used to create an independent origin scene. */
+export interface CreateOriginSceneOptions {
+  /**
+   * One initial root recipe, or several independent roots rendered in the same
+   * flat scene. Most applications begin with one root.
+   */
+  initial: OriginView | readonly OriginView[];
+}
+
+/**
+ * A self-contained scene graph, view-recipe history, and animation compositor.
+ *
+ * Multiple scenes may coexist and do not share nodes, history, or operations.
+ */
+export interface OriginScene {
+  /** Reactive snapshot of every currently mounted node. */
+  readonly nodes: ComputedRef<readonly OriginSceneNode[]>;
+  /** Reactive snapshot of every live animation/gesture operation. */
+  readonly operations: ComputedRef<readonly OriginOperation[]>;
+  /** Keys of visible operation-graph roots; parked history is excluded. */
+  readonly roots: Readonly<ShallowRef<readonly string[]>>;
+  /** Return the node-local action context for a mounted node key. */
+  contextFor(nodeKey: string): OriginContext;
+  /**
+   * Create a forward target or reveal a retained back target, then return
+   * manual control of its operation.
+   *
+   * @throws If the origin is missing, parked/exposed and inert, or already owns
+   * an outgoing operation.
+   */
+  begin(
+    originKey: string,
+    action: OriginAction,
+  ): Promise<OriginOperationHandle>;
+  /**
+   * Resolve a target and commit it programmatically using the settling spring.
+   *
+   * @returns `true` once the target has been committed.
+   */
+  perform(originKey: string, action: OriginAction): Promise<boolean>;
+  /** @internal Register or unregister a scene node's host element. */
+  registerElement(nodeKey: string, element: HTMLElement | null): void;
+  /** @internal Register or unregister the scene container used for measurement. */
+  registerContainer(element: HTMLElement | null): void;
+  /** @internal Calculate the fully composited inline style for one node host. */
+  styleForNode(nodeKey: string): CSSProperties;
+  /** @internal Determine whether a node should currently receive pointer input. */
+  isNodeInteractive(nodeKey: string): boolean;
+}
+
+/**
+ * Mutable operation storage used by the scene implementation.
+ *
+ * @internal
+ */
+export interface MutableOriginOperation {
+  /** Unique operation identity. */
+  id: number;
+  /** Origin node key. */
+  originKey: string;
+  /** Newly created or retained target node key. */
+  targetKey: string;
+  /** Original history entry targeted before visual-edge rewrites. */
+  entryTargetKey: string;
+  /** Visual choreography for this edge. */
+  choreography: OriginChoreography;
+  /** Target stacking relationship. */
+  placement: OriginPlacement;
+  /** Retained-history behavior selected for this operation. */
+  history: OriginHistoryMode;
+  /** Normalized progress. */
+  progress: number;
+  /** Normalized velocity. */
+  velocity: number;
+  /** Current lifecycle phase. */
+  phase: OriginOperationPhase;
+  /** Selected outcome. */
+  intent: OriginOperationIntent;
+  /** Measured origin bounds, when an element was available. */
+  originRect?: OriginRect;
+  /** Measured target bounds, after the target mounted. */
+  targetRect?: OriginRect;
+}

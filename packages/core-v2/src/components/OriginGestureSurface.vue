@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useOriginGesture } from "../gesture";
-import type { OriginGestureSurfaceProps } from "../types";
+import { touchActionFor } from "../gesture/direction";
+import { useOriginGesture } from "../gesture/useOriginGesture";
+import type { OriginGestureSurfaceProps } from "./types";
 
 defineOptions({ name: "OriginGestureSurface", inheritAttrs: false });
 
@@ -18,43 +19,25 @@ const bindings = props.gestures.map((definition) =>
   useOriginGesture(definition),
 );
 
-const surfaceStyle = computed(() => {
-  const horizontal = props.gestures.some(
-    ({ direction }) => direction === "left" || direction === "right",
-  );
-  const vertical = props.gestures.some(
-    ({ direction }) => direction === "up" || direction === "down",
-  );
+const surfaceStyle = computed(
+  () =>
+    ({
+      width: "100%",
+      height: "100%",
+      touchAction: touchActionFor(
+        props.gestures.map(({ direction }) => direction),
+      ),
+    }) as const,
+);
 
-  return {
-    width: "100%",
-    height: "100%",
-    touchAction:
-      horizontal && vertical
-        ? "none"
-        : horizontal
-          ? "pan-y"
-          : vertical
-            ? "pan-x"
-            : "auto",
-  } as const;
-});
-
-function pointerDown(event: PointerEvent) {
-  for (const binding of bindings) binding.onPointerdown(event);
-}
-
-function pointerMove(event: PointerEvent) {
-  for (const binding of bindings) binding.onPointermove(event);
-}
-
-function pointerUp(event: PointerEvent) {
-  for (const binding of bindings) binding.onPointerup(event);
-}
-
-function pointerCancel() {
-  for (const binding of bindings) binding.onPointercancel();
-}
+const onPointerdown = (event: PointerEvent) =>
+  bindings.forEach((binding) => binding.onPointerdown(event));
+const onPointermove = (event: PointerEvent) =>
+  bindings.forEach((binding) => binding.onPointermove(event));
+const onPointerup = (event: PointerEvent) =>
+  bindings.forEach((binding) => binding.onPointerup(event));
+const onPointercancel = () =>
+  bindings.forEach((binding) => binding.onPointercancel());
 </script>
 
 <template>
@@ -63,10 +46,10 @@ function pointerCancel() {
     v-bind="$attrs"
     class="nvo-gesture"
     :style="[$attrs.style, surfaceStyle]"
-    @pointerdown="pointerDown"
-    @pointermove="pointerMove"
-    @pointerup="pointerUp"
-    @pointercancel="pointerCancel"
+    @pointerdown="onPointerdown"
+    @pointermove="onPointermove"
+    @pointerup="onPointerup"
+    @pointercancel="onPointercancel"
   >
     <slot />
   </component>
