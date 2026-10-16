@@ -411,6 +411,7 @@ The stages have distinct responsibilities:
 | `.to.*`                | Required movement direction and intent-recognition options |
 | `.complete(predicate)` | Optional release commit/cancel decision                    |
 | `.navigate(factory)`   | Required target and retained-history intent                |
+| `.onCommit(handler)`   | Optional side effect when a release commits                |
 | `.animate(routine)`    | Required source/target/frame choreography                  |
 
 The builder is persistent and immutable. Reusing an earlier stage cannot
@@ -431,6 +432,27 @@ The completion context contains the origin, direction, normalized progress and
 velocity, directed pixel distance, cross-axis distance, duration, pointer-up
 event, host, bounds, and start/current points. Completion predicates are
 synchronous because they select operation intent at release.
+
+`.onCommit(handler)` is available at every stage after `.to.*`, returns the
+same stage, and may be called more than once; handlers run in order. A handler
+runs once, synchronously at release, after the operation commits and before
+the settling animation, and receives the same context as `.complete()`. It
+never runs for a cancelled release. A throwing handler is reported as an
+uncaught error without stopping later handlers or the operation. It is the
+place for haptic feedback:
+
+```ts
+const openProfile = gesture.to
+  .left()
+  .navigate(() => forward(originView(ProfileView)))
+  .onCommit(() => navigator.vibrate?.(10))
+  .animate(slideLeft);
+```
+
+`navigator.vibrate` is unavailable in iOS Safari; Capacitor apps can call
+`Haptics.impact()` from `@capacitor/haptics` instead. The method is named
+`onCommit` rather than `then` so builder stages never become promise-like
+"thenables" when awaited or returned from an async function.
 
 ### `useOriginGesture(definition)`
 
@@ -639,6 +661,9 @@ Only one outgoing operation may exist for a given origin. Its created target
 can immediately begin its own outgoing operation, enabling X → Y → Z chains.
 
 ### `OriginOperationHandle`
+
+`intent` reports the selected outcome (`undecided`, `commit`, or `cancel`). It
+changes synchronously when `finish()` or `cancel()` is called.
 
 | Member                        | Description                                         |
 | ----------------------------- | --------------------------------------------------- |

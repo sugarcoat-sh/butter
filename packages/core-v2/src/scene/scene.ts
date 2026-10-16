@@ -12,6 +12,7 @@ import {
   normalizedEffect,
   type OriginEffect,
   type OriginEffectSet,
+  type OriginOperationIntent,
 } from "../choreography";
 import type { OriginAction, OriginView } from "../navigation";
 import {
@@ -225,13 +226,25 @@ export const runSpring = (
 
 /** Imperative controller for one operation, returned by `Scene.begin()`. */
 class OperationHandle implements OriginOperationHandle {
+  readonly id: number;
+  readonly originKey: string;
+  readonly targetKey: string;
+
   constructor(
     private readonly scene: Scene,
-    readonly id: number,
-    readonly originKey: string,
-    readonly targetKey: string,
+    /** Kept after the graph drops it, so `intent` stays readable. */
+    private readonly operation: MutableOriginOperation,
+    /** The target at creation; later edge rewrites do not change it. */
+    targetKey: string,
   ) {
     markRaw(this);
+    this.id = operation.id;
+    this.originKey = operation.originKey;
+    this.targetKey = targetKey;
+  }
+
+  get intent(): OriginOperationIntent {
+    return this.operation.intent;
   }
 
   update(progress: number, velocity = 0): void {
@@ -299,14 +312,14 @@ class Scene implements OriginScene {
       action,
       this.measure(originKey),
     );
-    const { id, targetKey } = operation;
+    const { targetKey } = operation;
 
     // Let Vue mount the target before measuring it. Gesture recognizers
     // buffer pointer progress while this short preparation step is pending.
     await nextTick();
     operation.targetRect = this.measure(targetKey);
     operation.phase = "interactive";
-    return new OperationHandle(this, id, originKey, targetKey);
+    return new OperationHandle(this, operation, targetKey);
   }
 
   async perform(originKey: string, action: OriginAction): Promise<boolean> {

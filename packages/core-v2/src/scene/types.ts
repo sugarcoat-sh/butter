@@ -119,6 +119,11 @@ export interface OriginOperationHandle {
   /** Key of the newly mounted or retained target node. */
   readonly targetKey: string;
   /**
+   * The operation's selected outcome. It becomes `commit` or `cancel`
+   * synchronously when `finish()` or `cancel()` is called, before settling.
+   */
+  readonly intent: OriginOperationIntent;
+  /**
    * Set interactive progress and optional velocity.
    *
    * Progress is clamped to `0..1`. Velocity is normalized to progress units

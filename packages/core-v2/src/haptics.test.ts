@@ -175,3 +175,97 @@ describe("haptic feedback", () => {
     expect(vibrate).toHaveBeenCalledTimes(1);
   });
 });
+
+describe(".onCommit()", () => {
+  it("vibrates once when a release commits, and not when it cancels", async () => {
+    const vibrate = vi.fn((_ms: number) => true);
+    const { host } = await mount(
+      gesture.to
+        .left()
+        .navigate(() => forward(originView(Target)))
+        .onCommit(() => vibrate(10))
+        .animate(motion),
+    );
+
+    await swipe(host, 20, []); // 10% progress: cancelled
+    expect(vibrate).not.toHaveBeenCalled();
+    await swipe(host, 150, []); // 75% progress: committed
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(vibrate).toHaveBeenCalledWith(10);
+  });
+
+  it("is available at every stage after the direction, in order", async () => {
+    const calls: string[] = [];
+    const definition = gesture.to
+      .left()
+      .onCommit(() => calls.push("directed"))
+      .complete(({ progress }) => progress > 0.5)
+      .onCommit(() => calls.push("completed"))
+      .navigate(() => forward(originView(Target)))
+      .onCommit((context) => calls.push(`navigation ${context.direction}`))
+      .animate(motion);
+    expect(definition.commitHandlers).toHaveLength(3);
+    expect(Object.isFrozen(definition.commitHandlers)).toBe(true);
+
+    const { host } = await mount(definition);
+    await swipe(host, 150, []);
+    expect(calls).toEqual(["directed", "completed", "navigation left"]);
+  });
+
+  it("keeps earlier builder stages unchanged", () => {
+    const base = gesture.to.left().navigate(() => null);
+    const withHandler = base.onCommit(() => {});
+    expect(base.animate(motion).commitHandlers).toEqual([]);
+    expect(withHandler.animate(motion).commitHandlers).toHaveLength(1);
+  });
+
+  it("reports a failing handler without stopping later handlers or the commit", async () => {
+    const errors: unknown[] = [];
+    const onError = (error: unknown) => errors.push(error);
+    process.on("uncaughtException", onError);
+    try {
+      const after = vi.fn();
+      const { scene, host } = await mount(
+        gesture.to
+          .left()
+          .navigate(() => forward(originView(Target)))
+          .onCommit(() => {
+            throw new Error("no vibration motor");
+          })
+          .onCommit(after)
+          .animate(motion),
+      );
+      await swipe(host, 150, []);
+      expect(after).toHaveBeenCalledTimes(1);
+      expect(scene.nodes.value.map((node) => node.state)).toEqual([
+        "parked",
+        "active",
+      ]);
+      expect(errors).toEqual([new Error("no vibration motor")]);
+    } finally {
+      process.off("uncaughtException", onError);
+    }
+  });
+
+  it("fires at release, before the settling animation finishes", async () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) =>
+      frames.push(cb),
+    );
+    const log: string[] = [];
+    const { scene, host } = await mount(
+      gesture.to
+        .left()
+        .navigate(() => forward(originView(Target)))
+        .onCommit(() => log.push("commit"))
+        .animate(motion),
+    );
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+
+    await swipe(host, 150, log);
+    expect(log).toEqual(["recognized", "commit", "released"]);
+    // The spring is still waiting for frames; the operation is settling.
+    expect(scene.operations.value[0]?.phase).toBe("settling");
+    expect(frames.length).toBeGreaterThan(0);
+  });
+});
