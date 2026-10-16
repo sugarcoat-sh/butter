@@ -103,12 +103,16 @@ export const pointOf = (
 const nonNegative = (value: number) =>
   Number.isFinite(value) ? Math.max(0, value) : 0;
 
+const PIXELS = /^\s*(-?(?:\d+\.?\d*|\.\d+))px\s*$/;
+const PERCENT = /^\s*(-?(?:\d+\.?\d*|\.\d+))%\s*$/;
+
 /**
- * Resolve an arbitrary CSS length against a box with the gesture host's size.
+ * Resolve a CSS length against a box with the gesture host's size.
  *
- * A short-lived off-screen box lets the browser handle `rem`, viewport units,
- * percentages, `calc()`, and `clamp()` consistently. This runs only during
- * pointer-down for edge-constrained definitions.
+ * Numbers, pixel lengths, and percentages are computed directly. Anything
+ * else (`rem`, viewport units, `calc()`, `clamp()`) is measured with a
+ * short-lived off-screen box so the browser resolves it exactly. This runs
+ * only during pointer-down for edge-constrained definitions.
  */
 export const resolveCssDistance = (
   distance: OriginGestureDistance,
@@ -117,6 +121,13 @@ export const resolveCssDistance = (
   bounds: OriginRect,
 ): number => {
   if (typeof distance === "number") return nonNegative(distance);
+  const pixels = PIXELS.exec(distance);
+  if (pixels) return nonNegative(Number(pixels[1]));
+  const percent = PERCENT.exec(distance);
+  if (percent) {
+    const size = axis === "horizontal" ? bounds.width : bounds.height;
+    return nonNegative((Number(percent[1]) / 100) * size);
+  }
 
   const document = host.ownerDocument;
   if (!document.body) return Math.max(0, Number.parseFloat(distance) || 0);
