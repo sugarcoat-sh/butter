@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { touchActionFor } from "../gesture/direction";
-import { useOriginGesture } from "../gesture/useOriginGesture";
-import type { OriginGestureSurfaceProps } from "./types";
+import type { OriginGestureSurfaceProps } from "../gesture/definition";
+import { touchActionFor, useOriginGesture } from "../gesture/recognizer";
 
 defineOptions({ name: "OriginGestureSurface", inheritAttrs: false });
 

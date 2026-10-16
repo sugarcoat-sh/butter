@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, provide, ref, watchEffect } from "vue";
-import { originNodeScopeKey } from "../composables/useOrigin";
+import { originNodeScopeKey } from "../scene/scene";
 import type { OriginScene, OriginSceneNode } from "../scene/types";
 
 defineOptions({ name: "OriginNodeHost" });

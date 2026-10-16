@@ -1,16 +1,16 @@
 import type { ComputedRef, CSSProperties, ShallowRef } from "vue";
 import type {
-  OriginAction,
-  OriginHistoryMode,
-  OriginPlacement,
-} from "../actions/types";
-import type {
   OriginChoreography,
   OriginOperationIntent,
   OriginOperationPhase,
-} from "../choreography/types";
-import type { OriginRect } from "../shared/geometry";
-import type { OriginView } from "../view/types";
+} from "../choreography";
+import type {
+  OriginAction,
+  OriginHistoryMode,
+  OriginPlacement,
+  OriginView,
+} from "../navigation";
+import type { OriginRect } from "../shared";
 
 /**
  * Visibility/lifecycle role of a mounted scene node.
@@ -217,4 +217,10 @@ export interface MutableOriginOperation {
   originRect?: OriginRect;
   /** Measured target bounds, after the target mounted. */
   targetRect?: OriginRect;
+}
+
+/** Public props accepted by the `OriginScene` renderer component. */
+export interface OriginSceneProps {
+  /** Scene instance whose flat component nodes should be rendered. */
+  scene: OriginScene;
 }
