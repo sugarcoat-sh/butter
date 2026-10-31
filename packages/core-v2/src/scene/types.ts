@@ -68,6 +68,8 @@ export interface OriginOperation {
   readonly history: OriginHistoryMode;
   /** Normalized progress in the inclusive range `0..1`. */
   readonly progress: number;
+  /** Drag distance past either end of `progress`; usually `0`. */
+  readonly overshoot: number;
   /** Latest normalized velocity in progress units per second. */
   readonly velocity: number;
   /** Current operation lifecycle phase. */
@@ -126,8 +128,9 @@ export interface OriginOperationHandle {
   /**
    * Set interactive progress and optional velocity.
    *
-   * Progress is clamped to `0..1`. Velocity is normalized to progress units
-   * per second and is used by the choreography's flick threshold.
+   * Progress is clamped to `0..1`; any excess is reported to choreographies as
+   * `overshoot`. Velocity is normalized to progress units per second and is
+   * used by the choreography's flick threshold.
    */
   update(progress: number, velocity?: number): void;
   /**
@@ -212,6 +215,8 @@ export interface MutableOriginOperation {
   history: OriginHistoryMode;
   /** Normalized progress. */
   progress: number;
+  /** Drag distance past either end of `progress`. */
+  overshoot: number;
   /** Normalized velocity. */
   velocity: number;
   /** Current lifecycle phase. */

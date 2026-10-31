@@ -65,13 +65,13 @@ export class OriginSceneError extends Error {
  * Progress at which a release commits when the choreography does not supply
  * its own `commitThreshold`.
  */
-export const DEFAULT_COMMIT_THRESHOLD = 0.36;
+export const DEFAULT_COMMIT_THRESHOLD = 0.25;
 
 /**
  * Release velocity (progress units per second) that commits a flick at any
  * progress when the choreography does not supply its own `commitVelocity`.
  */
-export const DEFAULT_COMMIT_VELOCITY = 0.3;
+export const DEFAULT_COMMIT_VELOCITY = 0.2;
 
 /**
  * Decide a release outcome from explicit options, or from velocity and
@@ -274,6 +274,7 @@ export class SceneGraph {
     const operation = this.operations.get(id);
     if (!operation || operation.phase === "finished") return;
     operation.progress = clamp01(progress);
+    operation.overshoot = progress - operation.progress;
     operation.velocity = velocity;
     if (operation.phase !== "preparing") operation.phase = "interactive";
   }
@@ -297,6 +298,7 @@ export class SceneGraph {
 
     if (operation.history === "push" && operation.choreography.persistAtRest) {
       operation.progress = 1;
+      operation.overshoot = 0;
       operation.velocity = 0;
       operation.intent = "commit";
       operation.phase = "finished";
@@ -545,6 +547,7 @@ export class SceneGraph {
       placement: init.placement,
       history: init.history,
       progress: 0,
+      overshoot: 0,
       velocity: 0,
       phase: "preparing",
       intent: "undecided",

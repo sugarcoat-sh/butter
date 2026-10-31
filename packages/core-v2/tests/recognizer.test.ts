@@ -241,16 +241,17 @@ describe("reactive gesture props", () => {
     const rightward = gesture.to.right().navigate(toTarget).animate(motion);
     const current = shallowRef(leftward);
     const { scene, host } = await mount(gestureHost(() => current.value));
-    expect(host.style.touchAction).toBe("pan-y");
+    expect(host.style.touchAction).toBe("manipulation");
 
     // Swap mid-gesture: the drag in progress keeps the leftward definition.
     host.dispatchEvent(pointer("pointerdown", 180, 0));
     current.value = rightward;
     await nextTick();
-    host.dispatchEvent(pointer("pointermove", 120, 100));
+    host.dispatchEvent(pointer("pointermove", 140, 100));
     await flush();
     expect(scene.operations.value).toHaveLength(1);
-    host.dispatchEvent(pointer("pointerup", 120, 1000));
+    // A short, held release (20%) cancels, leaving the origin interactive.
+    host.dispatchEvent(pointer("pointerup", 140, 1000));
     await flush();
 
     // The next touch uses the rightward definition.
@@ -294,14 +295,14 @@ describe("reactive gesture props", () => {
         ),
     });
     const { scene, host } = await mount(Root);
-    expect(host.style.touchAction).toBe("pan-y");
+    expect(host.style.touchAction).toBe("manipulation");
 
     list.value = [
       ...list.value,
       gesture.to.down().navigate(toTarget).animate(motion),
     ];
     await nextTick();
-    expect(host.style.touchAction).toBe("none");
+    expect(host.style.touchAction).toBe("manipulation");
 
     host.dispatchEvent(
       Object.assign(pointer("pointerdown", 100, 0), { clientY: 0 }),
@@ -327,9 +328,9 @@ describe("commitVelocity", () => {
       choreography: { effects: () => ({}), commitVelocity },
     }) as unknown as Parameters<typeof shouldCommit>[0];
 
-  it("defaults to 0.3", () => {
-    expect(shouldCommit(operation(undefined, 0.29), {})).toBe(false);
-    expect(shouldCommit(operation(undefined, 0.3), {})).toBe(true);
+  it("defaults to 0.2", () => {
+    expect(shouldCommit(operation(undefined, 0.19), {})).toBe(false);
+    expect(shouldCommit(operation(undefined, 0.2), {})).toBe(true);
   });
 
   it("uses the choreography's value when supplied", () => {

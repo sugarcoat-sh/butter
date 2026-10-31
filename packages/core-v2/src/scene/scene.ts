@@ -13,11 +13,14 @@ import {
   normalizedEffect,
   type OriginEffect,
   type OriginEffectSet,
+  type OriginSpring,
   type OriginOperationIntent,
   type OriginOperationPhase,
 } from "../choreography";
 import type { OriginAction, OriginView } from "../navigation";
 import {
+  DEV,
+  warn,
   clamp,
   clamp01,
   measureRect,
@@ -136,8 +139,8 @@ export const composeNodeStyle = (
  * easing on custom choreographies.
  */
 
-const STIFFNESS = 280;
-const DAMPING = 30;
+const DEFAULT_STIFFNESS = 280;
+const DEFAULT_DAMPING = 30;
 /** Fixed integration step, in seconds. */
 const STEP = 1 / 120;
 /** Frame durations are clamped to this range, in seconds. */
@@ -163,13 +166,16 @@ export const stepSpring = (
   state: SpringState,
   target: number,
   elapsedMs: number,
+  spring: OriginSpring = {},
 ): SpringState & { readonly done: boolean } => {
+  const stiffness = spring.stiffness ?? DEFAULT_STIFFNESS;
+  const damping = spring.damping ?? DEFAULT_DAMPING;
   const elapsed = clamp(elapsedMs / 1000, MIN_FRAME, MAX_FRAME);
   const iterations = Math.max(1, Math.ceil(elapsed / STEP));
   const dt = elapsed / iterations;
   let { position, velocity } = state;
   for (let index = 0; index < iterations; index += 1) {
-    const acceleration = (target - position) * STIFFNESS - velocity * DAMPING;
+    const acceleration = (target - position) * stiffness - velocity * damping;
     velocity += acceleration * dt;
     position += velocity * dt;
   }
@@ -183,13 +189,14 @@ export const stepSpring = (
  * Run a spring on `requestAnimationFrame` until it rests at `target` or
  * `onFrame` returns `false` because its subject no longer exists.
  *
- * Every reported progress is clamped to `0..1`; the final frame reports
- * exactly `target` with zero velocity.
+ * Each frame reports the raw position; the final frame reports exactly
+ * `target` with zero velocity.
  */
 export const runSpring = (
   from: SpringState,
   target: number,
-  onFrame: (progress: number, velocity: number) => boolean,
+  onFrame: (position: number, velocity: number) => boolean,
+  spring: OriginSpring = {},
 ): Promise<void> =>
   new Promise<void>((resolve) => {
     let state: SpringState = {
@@ -203,16 +210,64 @@ export const runSpring = (
     let previous = performance.now();
 
     const frame = (time: number) => {
-      const next = stepSpring(state, target, time - previous);
+      const next = stepSpring(state, target, time - previous, spring);
       previous = time;
       state = next;
       const alive = next.done
         ? onFrame(target, 0)
-        : onFrame(clamp01(next.position), next.velocity);
+        : onFrame(next.position, next.velocity);
       if (!alive || next.done) resolve();
       else window.requestAnimationFrame(frame);
     };
     window.requestAnimationFrame(frame);
+  });
+
+// Continuity check (development only) ---------------------------------------
+
+/** A host's rendered transform as a 4×4 matrix, plus its opacity. */
+interface Pose {
+  readonly matrix: readonly number[];
+  readonly opacity: number;
+}
+
+const warnedChoreographies = new WeakSet<object>();
+
+/** Read a visible host's rendered pose; `null` if hidden or unreadable. */
+const poseOf = (host: HTMLElement): Pose | null => {
+  const style = getComputedStyle(host);
+  if (style.visibility === "hidden") return null;
+  const matrix = parseMatrix(style.transform);
+  const opacity = Number(style.opacity);
+  return matrix && Number.isFinite(opacity) ? { matrix, opacity } : null;
+};
+
+/** Parse a computed `transform` ("none", matrix() or matrix3d()). */
+const parseMatrix = (transform: string): number[] | null => {
+  if (!transform || transform === "none")
+    return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const values = /^matrix(3d)?\(([^)]*)\)$/.exec(transform);
+  if (!values) return null;
+  const numbers = values[2]!.split(",").map(Number);
+  if (numbers.some((value) => !Number.isFinite(value))) return null;
+  if (values[1]) return numbers.length === 16 ? numbers : null;
+  if (numbers.length !== 6) return null;
+  const [a, b, c, d, e, f] = numbers as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  return [a, b, 0, 0, c, d, 0, 0, 0, 0, 1, 0, e, f, 0, 1];
+};
+
+/** Equal within half a pixel of translation and 1% of anything else. */
+const posesMatch = (a: Pose, b: Pose): boolean =>
+  Math.abs(a.opacity - b.opacity) <= 0.01 &&
+  a.matrix.every((value, index) => {
+    const tolerance = index === 12 || index === 13 || index === 14 ? 0.5 : 0.01;
+    return Math.abs(value - b.matrix[index]!) <= tolerance;
   });
 
 // Scene ---------------------------------------------------------------------
@@ -326,6 +381,9 @@ class Scene implements OriginScene {
     action: OriginAction,
   ): Promise<OriginOperationHandle> {
     if (this.container) this.refreshViewport();
+    // Only a scene at rest has a pose the new operation must continue from.
+    const poses =
+      DEV && this.operations.value.length === 0 ? this.capturePoses() : null;
     const operation = this.graph.begin(
       originKey,
       action,
@@ -338,6 +396,7 @@ class Scene implements OriginScene {
     await nextTick();
     operation.targetRect = this.measure(targetKey);
     operation.phase = "interactive";
+    if (poses) this.warnOnJump(poses, operation);
     return new OperationHandle(this, operation, targetKey);
   }
 
@@ -461,16 +520,63 @@ class Scene implements OriginScene {
   ) {
     if (!animate || prefersReducedMotion()) {
       operation.progress = target;
+      operation.overshoot = 0;
       operation.velocity = 0;
       return;
     }
-    const from = { position: operation.progress, velocity: operation.velocity };
-    await runSpring(from, target, (progress, velocity) => {
-      if (!this.graph.operation(operation.id) || !current()) return false;
-      operation.progress = progress;
-      operation.velocity = velocity;
-      return true;
-    });
+    // Start from the raw position so a rubber-banded drag springs back
+    // continuously instead of snapping its overshoot away.
+    const from = {
+      position: operation.progress + operation.overshoot,
+      velocity: operation.velocity,
+    };
+    await runSpring(
+      from,
+      target,
+      (position, velocity) => {
+        if (!this.graph.operation(operation.id) || !current()) return false;
+        operation.progress = clamp01(position);
+        operation.overshoot = position - operation.progress;
+        operation.velocity = velocity;
+        return true;
+      },
+      operation.choreography.spring,
+    );
+  }
+
+  /** Development only: each visible host's rendered transform and opacity. */
+  private capturePoses(): Map<string, Pose> {
+    const poses = new Map<string, Pose>();
+    for (const [key, host] of this.hosts) {
+      const pose = poseOf(host);
+      if (pose) poses.set(key, pose);
+    }
+    return poses;
+  }
+
+  /**
+   * Development only: warn when an operation's first frame moved a node that
+   * was visibly at rest, the one-frame "pop" of mismatched choreographies.
+   */
+  private warnOnJump(
+    before: Map<string, Pose>,
+    operation: MutableOriginOperation,
+  ) {
+    const { choreography } = operation;
+    if (warnedChoreographies.has(choreography)) return;
+    for (const [key, pose] of before) {
+      const host = this.hosts.get(key);
+      const after = host && poseOf(host);
+      if (!after || posesMatch(pose, after)) continue;
+      warnedChoreographies.add(choreography);
+      warn(
+        `"${choreography.name ?? "anonymous"}" moved node "${key}" on its ` +
+          "first frame. At progress 0 its effects should match the pose the " +
+          "scene was resting in, usually the previous choreography at " +
+          "progress 1; otherwise the view jumps.",
+      );
+      return;
+    }
   }
 
   private measure(nodeKey: string): OriginRect | undefined {
@@ -499,6 +605,7 @@ class Scene implements OriginScene {
       effects = computed(() =>
         operation.choreography.effects({
           progress: operation.progress,
+          overshoot: operation.overshoot,
           velocity: operation.velocity,
           phase: operation.phase,
           intent: operation.intent,

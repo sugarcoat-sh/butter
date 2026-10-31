@@ -79,6 +79,12 @@ export interface OriginChoreographyContext {
   /** Normalized operation progress, clamped to the inclusive range `0..1`. */
   progress: number;
   /**
+   * How far a drag has gone past the ends of `progress`: negative when pulled
+   * back beyond the start, positive beyond full progress, otherwise `0`. Use
+   * it for rubber-banding or resistance; most choreographies ignore it.
+   */
+  overshoot: number;
+  /**
    * Normalized progress units per second. Positive velocity moves toward
    * commit; negative velocity moves back toward cancellation.
    */
@@ -111,7 +117,7 @@ export interface OriginChoreography {
   /**
    * Gesture progress required to retain the target after release.
    *
-   * @defaultValue `0.36`
+   * @defaultValue `0.25`
    */
   readonly commitThreshold?: number;
   /**
@@ -119,7 +125,7 @@ export interface OriginChoreography {
    * regardless of progress. Velocity is normalized by the gesture host's
    * size, so `1` means one full host width (or height) per second.
    *
-   * @defaultValue `0.3`
+   * @defaultValue `0.2`
    */
   readonly commitVelocity?: number;
   /**
@@ -136,6 +142,27 @@ export interface OriginChoreography {
    * @defaultValue `false`
    */
   readonly persistAtRest?: boolean;
+  /**
+   * Settling spring after release. A drawer, a sheet, and a full-page push
+   * usually want different springs.
+   */
+  readonly spring?: OriginSpring;
+}
+
+/** Damped-spring settings for settling a released operation. */
+export interface OriginSpring {
+  /**
+   * Pull toward the resting position. Higher settles faster.
+   *
+   * @defaultValue `280`
+   */
+  readonly stiffness?: number;
+  /**
+   * Resistance to motion. Lower overshoots and bounces.
+   *
+   * @defaultValue `30`
+   */
+  readonly damping?: number;
 }
 
 /**
@@ -250,8 +277,6 @@ const percent = (value: number) => `${(value * 100).toFixed(4)}%`;
  */
 export const slideLeft = defineOriginChoreography({
   name: "slide-left",
-  commitThreshold: 0.36,
-  commitVelocity: 0.6,
   effects: ({ progress }) => ({
     source: {
       transform: `translate3d(${percent(progress * -0.24)}, 0, 0) scale(${1 - progress * 0.025})`,
@@ -269,8 +294,6 @@ export const slideLeft = defineOriginChoreography({
  */
 export const slideRight = defineOriginChoreography({
   name: "slide-right",
-  commitThreshold: 0.36,
-  commitVelocity: 0.6,
   effects: ({ progress }) => ({
     source: {
       transform: `translate3d(${percent(progress)}, 0, 0)`,

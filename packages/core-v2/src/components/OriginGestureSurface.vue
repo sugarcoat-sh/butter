@@ -27,6 +27,7 @@ const surface = useOriginGestures(() => props.gestures);
     @pointerup="surface.onPointerup"
     @pointercancel="surface.onPointercancel"
     @lostpointercapture="surface.onLostpointercapture"
+    @touchmove="surface.onTouchmove"
   >
     <slot />
   </component>

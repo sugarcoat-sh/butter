@@ -28,6 +28,7 @@ export type {
   OriginEffectSet,
   OriginOperationIntent,
   OriginOperationPhase,
+  OriginSpring,
 } from "./choreography";
 export {
   defineOriginChoreography,
@@ -58,7 +59,14 @@ export {
 } from "./scene/scene";
 
 export type * from "./gesture/definition";
-export { gesture } from "./gesture/definition";
+export {
+  allOf,
+  anyOf,
+  atScrollEdge,
+  gesture,
+  nearEdge,
+  startedIn,
+} from "./gesture/definition";
 export { useOriginGesture } from "./gesture/recognizer";
 
 /**

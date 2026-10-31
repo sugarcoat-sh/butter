@@ -28,6 +28,7 @@ const gesture = useOriginGesture(() => props.gesture);
     @pointerup="gesture.onPointerup"
     @pointercancel="gesture.onPointercancel"
     @lostpointercapture="gesture.onLostpointercapture"
+    @touchmove="gesture.onTouchmove"
   >
     <slot />
   </component>
