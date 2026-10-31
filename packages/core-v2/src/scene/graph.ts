@@ -73,17 +73,22 @@ export const DEFAULT_COMMIT_THRESHOLD = 0.36;
  */
 export const DEFAULT_COMMIT_VELOCITY = 0.3;
 
-/** Decide a release outcome from explicit options or progress/velocity. */
+/**
+ * Decide a release outcome from explicit options, or from velocity and
+ * progress: a flick at least `commitVelocity` fast decides by its direction,
+ * forward committing and backward cancelling, regardless of distance. Slower
+ * releases commit once progress reaches `commitThreshold`.
+ */
 export const shouldCommit = (
   operation: MutableOriginOperation,
   options: OriginFinishOptions,
 ): boolean => {
   if (options.commit !== undefined) return options.commit;
   const { commitThreshold, commitVelocity } = operation.choreography;
-  return (
-    operation.progress >= (commitThreshold ?? DEFAULT_COMMIT_THRESHOLD) ||
-    operation.velocity >= (commitVelocity ?? DEFAULT_COMMIT_VELOCITY)
-  );
+  const flick = commitVelocity ?? DEFAULT_COMMIT_VELOCITY;
+  if (operation.velocity >= flick) return true;
+  if (operation.velocity <= -flick) return false;
+  return operation.progress >= (commitThreshold ?? DEFAULT_COMMIT_THRESHOLD);
 };
 
 /**

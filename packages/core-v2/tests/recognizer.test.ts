@@ -108,6 +108,26 @@ describe("stuck gestures", () => {
     expect(scene.nodes.value).toHaveLength(1);
   });
 
+  it("ignores a child losing implicit touch capture to the host", async () => {
+    const Root = defineComponent({
+      setup: () => () =>
+        h(OriginGesture, { id: "host", gesture: definition }, () =>
+          h("span", { id: "child" }, "x"),
+        ),
+    });
+    const { scene, host } = await mount(Root);
+    await dragLeft(host);
+    expect(scene.operations.value).toHaveLength(1);
+
+    // Taking capture on the host makes the touched child lose its implicit
+    // capture; that event bubbles to the host.
+    host
+      .querySelector("#child")!
+      .dispatchEvent(pointer("lostpointercapture", 120, 110));
+    await flush();
+    expect(scene.operations.value).toHaveLength(1);
+  });
+
   it("ignores lostpointercapture after a normal release", async () => {
     const { scene, host } = await mount(gestureHost(() => definition));
     await dragLeft(host);
@@ -316,6 +336,22 @@ describe("commitVelocity", () => {
     expect(shouldCommit(operation(0.6, 0.5), {})).toBe(false);
     expect(shouldCommit(operation(0.6, 0.6), {})).toBe(true);
     expect(shouldCommit(operation(0.1, 0.15), {})).toBe(true);
+  });
+
+  it("lets a fast flick's direction veto the distance", () => {
+    const at = (progress: number, velocity: number) =>
+      ({
+        progress,
+        velocity,
+        choreography: { effects: () => ({}) },
+      }) as unknown as Parameters<typeof shouldCommit>[0];
+    // Past the 0.36 threshold, but flicked back toward the start: cancels.
+    expect(shouldCommit(at(0.8, -0.5), {})).toBe(false);
+    // Barely started, but flicked forward: commits.
+    expect(shouldCommit(at(0.05, 0.5), {})).toBe(true);
+    // Slow releases fall back to distance, in either direction.
+    expect(shouldCommit(at(0.8, -0.1), {})).toBe(true);
+    expect(shouldCommit(at(0.2, 0.1), {})).toBe(false);
   });
 
   it("still yields to an explicit decision", () => {

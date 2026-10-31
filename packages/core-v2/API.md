@@ -582,13 +582,16 @@ can run repeatedly during rendering and animation.
 
 ### Commit thresholds
 
-When `finish()` does not explicitly override the decision, a target commits
-when either:
+When `finish()` does not explicitly override the decision, the release velocity
+decides first, then distance:
 
-- `progress >= commitThreshold`, default `0.36`; or
-- release `velocity >= commitVelocity`, default `0.3` progress units per
-  second, at any progress. Velocity is normalized by the gesture host's size,
-  so `1` is one full width (or height) per second.
+- a flick at least `commitVelocity` fast (default `0.3` progress units per
+  second) decides by its direction: forward commits, backward cancels,
+  regardless of progress;
+- a slower release commits when `progress >= commitThreshold`, default `0.36`.
+
+Velocity is normalized by the gesture host's size, so `1` is one full width (or
+height) per second.
 
 The operation's intent becomes final before its spring settles.
 
