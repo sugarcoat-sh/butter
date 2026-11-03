@@ -19,7 +19,8 @@ const surface = useOriginGestures(() => props.gestures);
 <template>
   <component
     :is="as"
-    v-bind="$attrs"
+    :ref="surface.ref"
+    v-bind="{ ...$attrs, ...surface.listeners }"
     class="nvo-gesture"
     :style="[$attrs.style, surface.style]"
     @pointerdown="surface.onPointerdown"
@@ -27,7 +28,6 @@ const surface = useOriginGestures(() => props.gestures);
     @pointerup="surface.onPointerup"
     @pointercancel="surface.onPointercancel"
     @lostpointercapture="surface.onLostpointercapture"
-    @touchmove="surface.onTouchmove"
   >
     <slot />
   </component>

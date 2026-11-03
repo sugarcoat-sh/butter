@@ -20,7 +20,8 @@ const gesture = useOriginGesture(() => props.gesture);
 <template>
   <component
     :is="as"
-    v-bind="$attrs"
+    :ref="gesture.ref"
+    v-bind="{ ...$attrs, ...gesture.listeners }"
     class="nvo-gesture"
     :style="gesture.style"
     @pointerdown="gesture.onPointerdown"
@@ -28,7 +29,6 @@ const gesture = useOriginGesture(() => props.gesture);
     @pointerup="gesture.onPointerup"
     @pointercancel="gesture.onPointercancel"
     @lostpointercapture="gesture.onLostpointercapture"
-    @touchmove="gesture.onTouchmove"
   >
     <slot />
   </component>

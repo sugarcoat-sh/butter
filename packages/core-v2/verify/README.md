@@ -19,19 +19,23 @@ Behavioural verification lives with the unit tests: `tests/property.test.ts`
 drives random operation sequences and pointer streams and checks the scene's
 structural invariants after every step. Set `PROPERTY_SEEDS` to run more.
 
-## Real-browser touch checks
+## Real-browser feel tests
 
 `browser/` drives a development build in Chromium with emulated touch input,
-which happy-dom cannot model: implicit touch pointer capture, native scrolling,
-`pointercancel`, and rendered styles. It checks that swipes over scrollers
-commit, that scrolling still works beside gestures, scroll-edge dismissal,
-that `onCommit` runs inside `pointerup`, and the development continuity
-warning.
+which happy-dom cannot model: implicit touch pointer capture, native
+scrolling, `pointercancel`, frame timing, and rendered styles. It checks:
+
+- **recognition** on human-like traces: wobbly and diagonal starts, a small
+  wind-up the wrong way, a twitch at lift-off, slow and short drags, flicks,
+  and vertical scrolls that must not trigger gestures;
+- **frame pacing** while a finger drags (p95 ≤ 20ms, ≤ 5% of frames over
+  20ms) for a horizontal swipe and a scroll-edge dismiss;
+- **behaviour**: swipes over nested scrollers, native scrolling beside
+  gestures, scroll-edge dismissal, `onCommit` inside `pointerup`, and the
+  development continuity warning.
 
 ```sh
-NODE_ENV=development npx vite build --mode development \
-  --config packages/core-v2/verify/browser/app/vite.config.mjs
-node packages/core-v2/verify/browser/run.mjs
+npm run test:feel
 ```
 
 Set `CHROMIUM_PATH` to use a Chromium other than Playwright's own.

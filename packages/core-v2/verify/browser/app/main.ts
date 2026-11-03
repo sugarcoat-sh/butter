@@ -1,4 +1,5 @@
 import { createApp, defineComponent, h, ref } from "vue";
+import "../../../src/style.css";
 import {
   OriginGesture,
   OriginGestureSurface,

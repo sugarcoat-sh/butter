@@ -1,4 +1,10 @@
-import { computed, onScopeDispose, toValue, type MaybeRefOrGetter } from "vue";
+import {
+  computed,
+  onScopeDispose,
+  shallowRef,
+  toValue,
+  type MaybeRefOrGetter,
+} from "vue";
 import type { OriginAction } from "../navigation";
 import { DEFAULT_COMMIT_THRESHOLD, OriginSceneError } from "../scene/graph";
 import { useOrigin, type UseOrigin } from "../scene/scene";
@@ -13,6 +19,7 @@ import type {
   OriginGestureEdge,
   OriginGesturePoint,
   OriginGestureProgressDistance,
+  OriginGestureScroller,
   OriginGestureStart,
 } from "./definition";
 
@@ -54,17 +61,84 @@ export const crossDistance = (
   return isHorizontal(direction) ? Math.abs(dy) : Math.abs(dx);
 };
 
+/** Whether a gesture shares its axis with native scrolling. */
+export const sharesScroll = (definition: OriginGestureDefinition): boolean =>
+  definition.start.kind === "scroll-edge";
+
 /**
- * CSS `touch-action` for a gesture host. Recognizers arbitrate with native
- * scrolling themselves (see `onTouchmove`), so the browser may pan either axis
- * and is only kept from double-tap zooming; a host without gestures is left
- * alone.
+ * Whether the browser supports direction-specific `touch-action` values
+ * (`pan-up`, `pan-down`, …). Chromium does; where it is missing (Safari),
+ * scroll-edge gestures fall back to claiming touches from JavaScript.
+ */
+export const supportsDirectionalPan = (): boolean =>
+  typeof CSS !== "undefined" &&
+  typeof CSS.supports === "function" &&
+  CSS.supports("touch-action", "pan-down");
+
+type PanDirection = "left" | "right" | "up" | "down";
+
+/**
+ * The pan a finger moving `direction` would start. A finger moving down pans
+ * the content up (toward its top), which is what pull-to-refresh reserves.
+ */
+const PAN_OF: Record<OriginGestureDirection, PanDirection> = {
+  down: "up",
+  up: "down",
+  left: "right",
+  right: "left",
+};
+
+/**
+ * CSS `touch-action` for a gesture host. The browser keeps every pan that no
+ * gesture needs, so native scrolling never waits for JavaScript:
+ *
+ * - a gesture that owns its axis removes that axis (`pan-y` remains for a
+ *   horizontal gesture);
+ * - a gesture sharing its axis with a scroller (`.from.scrollEdge()`) removes
+ *   only the one pan its finger direction would start, and only while the
+ *   scroller is at its edge (`pan-x pan-down` for drag-down at the top), the
+ *   pull-to-refresh pattern from the Pointer Events specification.
+ *
+ * @param atEdge - Whether a scroll-edge definition's scroller is at its edge.
+ * @param directional - Whether directional pan values are supported; without
+ * them, shared axes stay fully pannable and `onTouchmove` claims touches.
  */
 export const touchActionFor = (
-  directions: Iterable<OriginGestureDirection>,
-): "manipulation" | "auto" => {
-  for (const _ of directions) return "manipulation";
-  return "auto";
+  definitions: Iterable<Pick<OriginGestureDefinition, "direction" | "start">>,
+  atEdge: (
+    definition: Pick<OriginGestureDefinition, "start">,
+  ) => boolean = () => false,
+  directional = supportsDirectionalPan(),
+): string => {
+  const pans = new Set<PanDirection>(["left", "right", "up", "down"]);
+  let any = false;
+  for (const definition of definitions) {
+    any = true;
+    if (definition.start.kind === "scroll-edge") {
+      if (directional && atEdge(definition))
+        pans.delete(PAN_OF[definition.direction]);
+      continue;
+    }
+    const pair: PanDirection[] = isHorizontal(definition.direction)
+      ? ["left", "right"]
+      : ["up", "down"];
+    for (const pan of pair) pans.delete(pan);
+  }
+  if (!any) return "auto";
+  if (pans.size === 4) return "manipulation";
+  if (pans.size === 0) return "none";
+  const axis = (a: PanDirection, b: PanDirection, both: string) =>
+    pans.has(a) && pans.has(b)
+      ? [both]
+      : pans.has(a)
+        ? [`pan-${a}`]
+        : pans.has(b)
+          ? [`pan-${b}`]
+          : [];
+  return [
+    ...axis("left", "right", "pan-x"),
+    ...axis("up", "down", "pan-y"),
+  ].join(" ");
 };
 
 // Pointer-down admission ----------------------------------------------------
@@ -163,8 +237,38 @@ export const matchesStart = (
   const point = pointOf(event, bounds);
   if (start.kind === "when")
     return start.predicate({ event, origin, host, bounds, point });
+  if (start.kind === "scroll-edge")
+    return isAtScrollEdge(start.scroller, start.edge, host);
 
   return withinEdge(start.edge, start.distance, host, bounds, point);
+};
+
+/**
+ * Whether `scroller` is scrolled all the way to `edge`. A scroller that is
+ * missing (not yet mounted) counts as at the edge.
+ */
+export const isAtScrollEdge = (
+  scroller: OriginGestureScroller,
+  edge: OriginGestureEdge,
+  host: HTMLElement,
+): boolean => {
+  const element =
+    typeof scroller === "string"
+      ? host.querySelector(scroller)
+      : toValue(scroller);
+  if (!element) return true;
+  const { scrollTop, scrollLeft, scrollHeight, scrollWidth } = element;
+  const { clientHeight, clientWidth } = element;
+  switch (edge) {
+    case "top":
+      return scrollTop <= 0;
+    case "bottom":
+      return scrollTop + clientHeight >= scrollHeight - 1;
+    case "left":
+      return scrollLeft <= 0;
+    case "right":
+      return scrollLeft + clientWidth >= scrollWidth - 1;
+  }
 };
 
 /** Whether `point` lies within `distance` of one side of the host. */
@@ -244,7 +348,7 @@ export class DirectionalTracker {
   }
 
   /** Movement from the start without recording a sample. */
-  displacement(event: PointerSample) {
+  displacement(event: Pick<PointerSample, "clientX" | "clientY">) {
     const dx = event.clientX - this.start.clientX;
     const dy = event.clientY - this.start.clientY;
     return {
@@ -295,12 +399,6 @@ export class DirectionalTracker {
 const DEFAULT_THRESHOLD = 8;
 /** Ratio by which directed movement must exceed cross-axis movement. */
 const DEFAULT_AXIS_DOMINANCE = 1.15;
-/**
- * Movement in CSS pixels after which a recognizer decides whether a touch is
- * along its axis. Browsers hold back the first cancelable `touchmove` for
- * roughly 15–20px, so the decision is made before native scrolling can start.
- */
-const AXIS_LOCK_DISTANCE = 6;
 
 /** Resolve a definition's progress distance at pointer-down, in pixels. */
 export const resolveProgressDistance = (
@@ -340,11 +438,12 @@ interface PointerSession {
   readonly startTime: number;
   readonly tracker: DirectionalTracker;
   /**
-   * Whether the movement so far is along this gesture's axis and direction
-   * (`ours`) or still too small or too diagonal to tell (`pending`). A touch
-   * that turns out to be someone else's closes the session instead.
+   * For a gesture sharing its axis with scrolling: whether it has claimed
+   * this touch from native scrolling (`ours`) or not yet decided.
    */
-  axis: "pending" | "ours";
+  scroll: "pending" | "ours";
+  /** Latest pointer position, for the touch-move decision. */
+  last: { readonly clientX: number; readonly clientY: number };
   /** Movement passed the recognition threshold and the pointer is captured. */
   captured: boolean;
   /** Releasing now would commit; drives `.onArm()` and `.onDisarm()`. */
@@ -387,11 +486,37 @@ export class GestureRecognizer {
   ) {}
 
   /**
-   * Whether this recognizer currently holds the touch, so native scrolling
-   * must not start: its session is open and has not ruled the touch out.
+   * Called for each `touchmove`: whether native scrolling must be cancelled.
+   *
+   * Only gestures that share an axis with scrolling take part. The browser
+   * sends its first cancelable `touchmove` after roughly 15–20px of movement,
+   * so the decision uses all of that movement: along this gesture's axis and
+   * direction claims the touch; clearly elsewhere lets it go to the browser
+   * (which then scrolls and sends `pointercancel`); unclear holds it for one
+   * more move.
    */
-  get intercepts(): boolean {
-    return this.session !== null;
+  claimTouch(): boolean {
+    const session = this.session;
+    if (!session || !sharesScroll(session.definition)) return false;
+    if (session.captured || session.scroll === "ours") return true;
+    const { distance, crossDistance } = session.tracker.displacement(
+      session.last,
+    );
+    const dominance =
+      session.definition.recognition.axisDominance ?? DEFAULT_AXIS_DOMINANCE;
+    const along = Math.abs(distance);
+    if (distance > 0 && along >= crossDistance * dominance) {
+      session.scroll = "ours";
+      return true;
+    }
+    if (
+      along >= crossDistance * dominance ||
+      crossDistance >= along * dominance
+    ) {
+      this.session = null;
+      return false;
+    }
+    return true;
   }
 
   pointerDown(event: PointerEvent): void {
@@ -433,7 +558,8 @@ export class GestureRecognizer {
           bounds,
         ),
       ),
-      axis: "pending",
+      scroll: "pending",
+      last: { clientX: event.clientX, clientY: event.clientY },
       captured: false,
       armed: false,
       operation: null,
@@ -445,8 +571,8 @@ export class GestureRecognizer {
     const session = this.sessionFor(event);
     if (!session) return;
 
+    session.last = { clientX: event.clientX, clientY: event.clientY };
     if (!session.captured) {
-      if (!this.lockAxis(session, event)) return;
       if (!GestureRecognizer.recognizes(session, event)) return;
       session.captured = true;
       session.host.setPointerCapture?.(session.pointerId);
@@ -535,35 +661,6 @@ export class GestureRecognizer {
     if (!session?.captured) return;
     const handle = session.operation ? await session.operation : null;
     await handle?.cancel();
-  }
-
-  /**
-   * Decide, early in the movement, whether this touch is along the gesture's
-   * axis and direction. A touch that is clearly someone else's (the other
-   * axis, or the opposite way) closes the session, which hands it to native
-   * scrolling or to another recognizer.
-   *
-   * @returns Whether the session is still open.
-   */
-  private lockAxis(session: PointerSession, event: PointerEvent): boolean {
-    if (session.axis === "ours") return true;
-    const { distance, crossDistance } = session.tracker.displacement(event);
-    const along = Math.abs(distance);
-    if (Math.max(along, crossDistance) < AXIS_LOCK_DISTANCE) return true;
-    const dominance =
-      session.definition.recognition.axisDominance ?? DEFAULT_AXIS_DOMINANCE;
-    if (along >= crossDistance * dominance && distance > 0) {
-      session.axis = "ours";
-      return true;
-    }
-    if (
-      along >= crossDistance * dominance ||
-      crossDistance >= along * dominance
-    ) {
-      this.session = null;
-      return false;
-    }
-    return true; // Diagonal: keep watching.
   }
 
   /** Fire `.onArm()` / `.onDisarm()` when the release decision would flip. */
@@ -691,23 +788,79 @@ export const useOriginGestures = (
     return recognizers;
   };
 
-  const style = computed(() => ({
-    width: "100%",
-    height: "100%",
-    // Preserve native scrolling on any axis no gesture claims.
-    touchAction: touchActionFor(
-      toValue(definitions).map(({ direction }) => direction),
-    ),
-  }));
+  // The host element, for scroll-edge state and selector scrollers.
+  const host = shallowRef<HTMLElement | null>(null);
+  // Bumped by scroll events; touch-action re-reads scroll edges on change.
+  const scrolled = shallowRef(0);
+  const directional = supportsDirectionalPan();
+  const atEdge = (definition: Pick<OriginGestureDefinition, "start">) => {
+    const { start } = definition;
+    if (start.kind !== "scroll-edge") return false;
+    const element = host.value;
+    if (!element && typeof start.scroller === "string") return true;
+    return isAtScrollEdge(start.scroller, start.edge, element!);
+  };
+  // A string, so hosts re-render only when touch-action actually changes,
+  // never merely because something scrolled.
+  const touchAction = computed(() => {
+    void scrolled.value;
+    return touchActionFor(toValue(definitions), atEdge, directional);
+  });
+  const sharesScrollAxis = computed(() =>
+    toValue(definitions).some(sharesScroll),
+  );
+
+  const style = computed(() => {
+    const value = touchAction.value;
+    return {
+      width: "100%",
+      height: "100%",
+      // Native scrolling stays on every pan no gesture needs.
+      touchAction: value,
+      // Inherited by descendants through the package stylesheet, so nested
+      // scroll containers (where browsers restart touch-action) keep it too.
+      "--nvo-touch-action": value,
+    };
+  });
 
   // A recognizer whose component unmounts mid-gesture cancels its operation.
   onScopeDispose(() => {
     for (const recognizer of recognizers.splice(0)) void recognizer.abandon();
   });
 
+  // Only without directional touch-action do scroll-edge gestures need to
+  // claim touches from JavaScript, the one path that blocks scrolling.
+  const needsTouchmove = computed(() => sharesScrollAxis.value && !directional);
+
+  const onTouchmove = (event: TouchEvent) => {
+    if (!event.cancelable) return;
+    // Ask every recognizer: each one may let go of the touch as it answers.
+    let claimed = false;
+    for (const recognizer of current())
+      if (recognizer.claimTouch()) claimed = true;
+    if (claimed) event.preventDefault();
+  };
+  const onScrollCapture = () => {
+    scrolled.value += 1;
+  };
+  const listeners = computed(() => ({
+    ...(sharesScrollAxis.value ? { onScrollCapture } : {}),
+    ...(needsTouchmove.value ? { onTouchmove } : {}),
+  }));
+
   return {
     get style() {
       return style.value;
+    },
+    get needsTouchmove() {
+      return needsTouchmove.value;
+    },
+    get listeners() {
+      return listeners.value as Record<string, (event: Event) => void>;
+    },
+    ref: (element) => {
+      host.value = element instanceof HTMLElement ? element : null;
+      scrolled.value += 1;
     },
     onPointerdown: (event) => {
       for (const recognizer of current()) recognizer.pointerDown(event);
@@ -725,12 +878,7 @@ export const useOriginGestures = (
       for (const recognizer of current())
         void recognizer.pointerCaptureLost(event);
     },
-    onTouchmove: (event) => {
-      // Native scrolling starts at the first touchmove not cancelled, so keep
-      // cancelling while any recognizer still holds the touch.
-      if (event.cancelable && current().some(({ intercepts }) => intercepts))
-        event.preventDefault();
-    },
+    onTouchmove,
   };
 };
 

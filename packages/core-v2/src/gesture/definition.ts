@@ -1,9 +1,9 @@
-import { toValue, type CSSProperties, type MaybeRefOrGetter } from "vue";
+import type { CSSProperties, MaybeRefOrGetter } from "vue";
 import type { OriginChoreography } from "../choreography";
 import type { OriginNavigationIntent } from "../navigation";
 import type { OriginContext } from "../scene/types";
 import type { OriginRect } from "../shared";
-import { withinEdge } from "./recognizer";
+import { isAtScrollEdge, withinEdge } from "./recognizer";
 
 /*
  * What a gesture is: the public gesture types, component props, and the
@@ -78,6 +78,15 @@ export type OriginGestureStart =
       /** Recognize pointer-down when application policy returns `true`. */
       readonly kind: "when";
       readonly predicate: OriginGestureStartPredicate;
+    }
+  | {
+      /**
+       * Recognize pointer-down while a scroller is at one edge. The gesture
+       * shares its axis with that scroller's native scrolling.
+       */
+      readonly kind: "scroll-edge";
+      readonly scroller: OriginGestureScroller;
+      readonly edge: OriginGestureEdge;
     };
 
 /** Direction-recognition tuning accepted by `.to.left()` and its siblings. */
@@ -324,8 +333,10 @@ export interface OriginGestureBuilder {
 /**
  * DOM bindings returned by {@link useOriginGesture}.
  *
- * Attach all six handlers to the same `HTMLElement`, and apply
- * {@link style}.
+ * Attach the pointer handlers to the same `HTMLElement` (and `onTouchmove`
+ * when {@link needsTouchmove} is true), and apply
+ * {@link style}: its `touch-action` keeps native scrolling on every axis no
+ * gesture claims.
  */
 export interface OriginGestureBinding {
   /**
@@ -347,11 +358,28 @@ export interface OriginGestureBinding {
    */
   readonly onLostpointercapture: (event: PointerEvent) => void;
   /**
-   * Touch-move handler. Cancels native scrolling while a recognizer holds
-   * the touch, and leaves it alone once every recognizer has let go. It must
-   * be attached as a non-passive listener (Vue's `@touchmove` is).
+   * Touch-move handler for gestures that share an axis with native scrolling
+   * (`.from.scrollEdge()`): it cancels scrolling for a touch such a gesture
+   * claims, and leaves every other touch to the browser. Attach it as a
+   * non-passive listener (Vue's `@touchmove` is), and only when
+   * {@link needsTouchmove} is true.
    */
   readonly onTouchmove: (event: TouchEvent) => void;
+  /**
+   * Whether any gesture shares an axis with scrolling, so `onTouchmove` must
+   * be attached. Leave it off otherwise: a non-passive touch listener makes
+   * the browser wait for JavaScript on every touch move, which costs frames.
+   */
+  readonly needsTouchmove: boolean;
+  /**
+   * Extra listeners the host needs, as Vue props: `v-bind` them on the host.
+   * Scroll-edge gestures track their scroller here (a passive scroll
+   * listener), plus `onTouchmove` where the browser lacks directional
+   * `touch-action`. Empty for ordinary gestures.
+   */
+  readonly listeners: Readonly<Record<string, (event: Event) => void>>;
+  /** Function ref for the host element: `:ref="binding.ref"`. */
+  readonly ref: (element: unknown) => void;
 }
 
 // Component props ----------------------------------------------------------
@@ -517,7 +545,7 @@ const fromBuilder: OriginGestureFromBuilder = Object.freeze({
   when: (predicate: OriginGestureStartPredicate) =>
     fromStage({ kind: "when", predicate }),
   scrollEdge: (scroller: OriginGestureScroller, edge: OriginGestureEdge) =>
-    fromStage({ kind: "when", predicate: atScrollEdge(scroller, edge) }),
+    fromStage({ kind: "scroll-edge", scroller, edge }),
 });
 
 // Start rules ---------------------------------------------------------------
@@ -555,25 +583,8 @@ export const atScrollEdge =
     scroller: OriginGestureScroller,
     edge: OriginGestureEdge,
   ): OriginGestureStartPredicate =>
-  ({ host }) => {
-    const element =
-      typeof scroller === "string"
-        ? host.querySelector(scroller)
-        : toValue(scroller);
-    if (!element) return true;
-    const { scrollTop, scrollLeft, scrollHeight, scrollWidth } = element;
-    const { clientHeight, clientWidth } = element;
-    switch (edge) {
-      case "top":
-        return scrollTop <= 0;
-      case "bottom":
-        return scrollTop + clientHeight >= scrollHeight - 1;
-      case "left":
-        return scrollLeft <= 0;
-      case "right":
-        return scrollLeft + clientWidth >= scrollWidth - 1;
-    }
-  };
+  ({ host }) =>
+    isAtScrollEdge(scroller, edge, host);
 
 /** Admit pointer-down when any of `predicates` does. */
 export const anyOf =

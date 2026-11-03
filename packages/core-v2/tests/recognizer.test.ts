@@ -241,7 +241,7 @@ describe("reactive gesture props", () => {
     const rightward = gesture.to.right().navigate(toTarget).animate(motion);
     const current = shallowRef(leftward);
     const { scene, host } = await mount(gestureHost(() => current.value));
-    expect(host.style.touchAction).toBe("manipulation");
+    expect(host.style.touchAction).toBe("pan-y");
 
     // Swap mid-gesture: the drag in progress keeps the leftward definition.
     host.dispatchEvent(pointer("pointerdown", 180, 0));
@@ -295,14 +295,14 @@ describe("reactive gesture props", () => {
         ),
     });
     const { scene, host } = await mount(Root);
-    expect(host.style.touchAction).toBe("manipulation");
+    expect(host.style.touchAction).toBe("pan-y");
 
     list.value = [
       ...list.value,
       gesture.to.down().navigate(toTarget).animate(motion),
     ];
     await nextTick();
-    expect(host.style.touchAction).toBe("manipulation");
+    expect(host.style.touchAction).toBe("none");
 
     host.dispatchEvent(
       Object.assign(pointer("pointerdown", 100, 0), { clientY: 0 }),
