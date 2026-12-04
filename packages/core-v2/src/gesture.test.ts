@@ -172,7 +172,7 @@ describe("gesture builder", () => {
     let binding: OriginGestureBinding | undefined;
     let completion: OriginGestureCompletionContext | undefined;
     const definition = gesture.to
-      .right()
+      .right({ progressFrom: "pointerdown" })
       .complete((context) => {
         completion = context;
         return false;
@@ -254,5 +254,72 @@ describe("gesture builder", () => {
     expect(scene.nodes.value.map((node) => node.view.name)).toEqual([
       "Initial",
     ]);
+  });
+
+  it("measures progress from the recognition point by default", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: true }) as MediaQueryList),
+    );
+    const Target = component("Target");
+    let completion: OriginGestureCompletionContext | undefined;
+    const definition = gesture.to
+      .right()
+      .complete((context) => {
+        completion = context;
+        return false;
+      })
+      .navigate(() => forward(originView(Target, undefined, { key: "target" })))
+      .animate(testMotion);
+
+    const Initial = defineComponent({
+      name: "Initial",
+      setup() {
+        const binding = useOriginGesture(definition);
+        return () =>
+          h(
+            "div",
+            {
+              id: "gesture-host",
+              style: binding.style,
+              onPointerdown: binding.onPointerdown,
+              onPointermove: binding.onPointermove,
+              onPointerup: binding.onPointerup,
+              onPointercancel: binding.onPointercancel,
+            },
+            "Initial",
+          );
+      },
+    });
+    const scene = createOriginScene({
+      initial: originView(Initial, undefined, { key: "initial" }),
+    });
+    const root = document.createElement("div");
+    document.body.append(root);
+    const app = createApp({ render: () => h(OriginScene, { scene }) });
+    mountedApps.push(app);
+    app.mount(root);
+    await nextTick();
+
+    const host = root.querySelector("#gesture-host") as HTMLElement;
+    Object.defineProperty(host, "clientWidth", {
+      configurable: true,
+      value: 200,
+    });
+
+    host.dispatchEvent(pointer("pointerdown", { clientX: 100, clientY: 100 }));
+    // Recognized 30px from pointer-down: progress must start at zero here.
+    host.dispatchEvent(pointer("pointermove", { clientX: 130, clientY: 100 }));
+    await flushAsyncHandlers();
+    expect(scene.operations.value).toHaveLength(1);
+    expect(scene.operations.value[0]!.progress).toBe(0);
+
+    host.dispatchEvent(pointer("pointermove", { clientX: 170, clientY: 100 }));
+    await flushAsyncHandlers();
+    expect(scene.operations.value[0]!.progress).toBeCloseTo(0.2);
+
+    host.dispatchEvent(pointer("pointerup", { clientX: 180, clientY: 100 }));
+    await flushAsyncHandlers();
+    expect(completion).toMatchObject({ progress: 0.25, distance: 50 });
   });
 });

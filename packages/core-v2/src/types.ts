@@ -508,7 +508,27 @@ export interface OriginGestureDirectionOptions {
    * @defaultValue `1.15`
    */
   readonly axisDominance?: number;
+  /**
+   * Where operation progress is measured from.
+   *
+   * See {@link OriginGestureProgressAnchor}.
+   *
+   * @defaultValue `"recognition"`
+   */
+  readonly progressFrom?: OriginGestureProgressAnchor;
 }
+
+/**
+ * Point from which a recognized gesture measures its progress.
+ *
+ * - `"recognition"`: the pointer position at which movement crossed the
+ *   intent threshold. The animation starts at zero and follows the pointer
+ *   from there, with no visible jump.
+ * - `"pointerdown"`: the original pointer-down position. The animation jumps
+ *   forward by the threshold distance on recognition so the content stays
+ *   exactly under the finger.
+ */
+export type OriginGestureProgressAnchor = "recognition" | "pointerdown";
 
 /** Values available when a custom `.complete()` policy runs on pointer-up. */
 export interface OriginGestureCompletionContext {
@@ -520,7 +540,10 @@ export interface OriginGestureCompletionContext {
   readonly progress: number;
   /** Latest normalized progress units per second. */
   readonly velocity: number;
-  /** Directed movement from pointer-down in CSS pixels. */
+  /**
+   * Directed movement in CSS pixels, measured from the same anchor as
+   * `progress` (see {@link OriginGestureDirectionOptions.progressFrom}).
+   */
   readonly distance: number;
   /** Absolute cross-axis movement from pointer-down in CSS pixels. */
   readonly crossDistance: number;
@@ -681,6 +704,12 @@ export interface OriginGestureOptions {
    */
   threshold?: number;
   /**
+   * Where operation progress is measured from.
+   *
+   * @defaultValue `"recognition"`
+   */
+  progressFrom?: OriginGestureProgressAnchor;
+  /**
    * Resolve the scene action after directional recognition succeeds.
    *
    * Returning no action abandons recognition without modifying the scene.
@@ -727,6 +756,8 @@ export interface OriginGestureDefinitionProps extends OriginGestureBaseProps {
   edge?: never;
   /** Builder definitions already contain recognition tuning. */
   threshold?: never;
+  /** Builder definitions already contain recognition tuning. */
+  progressFrom?: never;
   /** Builder definitions already contain their navigation factory. */
   action?: never;
 }
@@ -748,6 +779,12 @@ export interface OriginGestureLegacyProps extends OriginGestureBaseProps {
    * @defaultValue `8`
    */
   threshold?: number;
+  /**
+   * Where operation progress is measured from.
+   *
+   * @defaultValue `"recognition"`
+   */
+  progressFrom?: OriginGestureProgressAnchor;
   /** Node-local action factory invoked only after recognition succeeds. */
   action(context: OriginContext): MaybeOriginAction;
 }

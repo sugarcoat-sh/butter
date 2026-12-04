@@ -19,6 +19,7 @@ const gesture = useOriginGesture(
     direction: props.direction,
     edge: props.edge,
     threshold: props.threshold,
+    progressFrom: props.progressFrom,
     action: (context) => props.action?.(context),
   },
 );

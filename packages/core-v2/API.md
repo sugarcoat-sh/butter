@@ -419,10 +419,16 @@ change a definition already produced from it.
 `.to.left()`, `.to.right()`, `.to.up()`, and `.to.down()` accept optional
 `OriginGestureDirectionOptions`:
 
-| Field           | Default | Description                                       |
-| --------------- | ------- | ------------------------------------------------- |
-| `threshold`     | `8`     | Directed CSS pixels required before capture       |
-| `axisDominance` | `1.15`  | Directed/cross-axis ratio required before capture |
+| Field           | Default         | Description                                                |
+| --------------- | --------------- | ---------------------------------------------------------- |
+| `threshold`     | `8`             | Directed CSS pixels required before capture                |
+| `axisDominance` | `1.15`          | Directed/cross-axis ratio required before capture          |
+| `progressFrom`  | `"recognition"` | Measure progress from the capture point or the pointer-down |
+
+With `progressFrom: "recognition"` the animation starts at zero once the
+gesture is recognized and follows the pointer from there. With
+`"pointerdown"` it jumps forward by the threshold distance on recognition so
+content stays exactly under the finger.
 
 If `.complete()` is omitted, the choreography's `commitThreshold` and
 `commitVelocity` decide release normally.
@@ -469,7 +475,8 @@ Recognition requires:
 4. Directed movement exceeds cross-axis movement by `axisDominance`.
 5. The navigation factory returns an intent.
 
-Progress is directed distance divided by host width or height. Release velocity
+Progress is directed distance (measured from the `progressFrom` anchor)
+divided by host width or height. Release velocity
 is normalized by the same dimension.
 
 An asynchronous navigation factory is supported. If it resolves after the
@@ -693,7 +700,9 @@ internal action.
 - `OriginGestureStartContext`: pointer-down event, origin, host, bounds, and
   local/client point.
 - `OriginGestureCompletionContext`: release metrics and origin/DOM context.
-- `OriginGestureDirectionOptions`: `threshold` and `axisDominance`.
+- `OriginGestureDirectionOptions`: `threshold`, `axisDominance`, and
+  `progressFrom`.
+- `OriginGestureProgressAnchor`: `"recognition"` or `"pointerdown"`.
 - `OriginGestureBinding`: host style and four pointer handlers.
 - `OriginGestureSurfaceProps`: shared host tag and completed definition list.
 - `MaybeOriginNavigationIntent`: synchronous or asynchronous nullable

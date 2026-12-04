@@ -13,6 +13,7 @@ import type {
   OriginGestureEdge,
   OriginGestureFromBuilder,
   OriginGestureFromSelection,
+  OriginGestureProgressAnchor,
   OriginGestureNavigationBuilder,
   OriginGestureNavigationFactory,
   OriginGestureOptions,
@@ -295,6 +296,7 @@ interface RuntimeGesturePolicy {
   readonly start: OriginGestureStart;
   readonly threshold: number;
   readonly axisDominance: number;
+  readonly progressFrom: OriginGestureProgressAnchor;
   readonly completion?: OriginGestureCompletionPredicate;
   readonly action: (context: OriginContext) => MaybeOriginAction;
 }
@@ -322,6 +324,7 @@ function runtimePolicy(
       start: legacyStart(options),
       threshold: options.threshold ?? 8,
       axisDominance: 1.15,
+      progressFrom: options.progressFrom ?? "recognition",
       action: options.action,
     };
   }
@@ -331,6 +334,7 @@ function runtimePolicy(
     start: options.start,
     threshold: options.recognition.threshold ?? 8,
     axisDominance: options.recognition.axisDominance ?? 1.15,
+    progressFrom: options.recognition.progressFrom ?? "recognition",
     completion: options.completion,
     action: async (context) => {
       const navigation = await options.navigation(context);
@@ -388,6 +392,9 @@ export function useOriginGesture(
   let startX = 0;
   let startY = 0;
   let lastCoordinate = 0;
+  // Directed distance subtracted from movement so progress starts at zero
+  // when recognized instead of jumping by the threshold distance.
+  let anchorDistance = 0;
   let lastTime = 0;
   let captured = false;
   let generation = 0;
@@ -408,6 +415,7 @@ export function useOriginGesture(
     startPoint = null;
     captured = false;
     handlePromise = null;
+    anchorDistance = 0;
     bufferedProgress = 0;
     bufferedVelocity = 0;
     bufferedDistance = 0;
@@ -452,7 +460,8 @@ export function useOriginGesture(
     if (!element) return;
     const dx = event.clientX - startX;
     const dy = event.clientY - startY;
-    bufferedDistance = directedDistance(policy.direction, dx, dy);
+    bufferedDistance =
+      directedDistance(policy.direction, dx, dy) - anchorDistance;
     bufferedCrossDistance = horizontal ? Math.abs(dy) : Math.abs(dx);
     const size = Math.max(
       1,
@@ -492,6 +501,7 @@ export function useOriginGesture(
       )
         return;
       captured = true;
+      if (policy.progressFrom === "recognition") anchorDistance = distance;
       element.setPointerCapture?.(pointerId);
       event.preventDefault();
       updateMetrics(event);
