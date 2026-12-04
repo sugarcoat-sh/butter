@@ -321,15 +321,16 @@ describe("progress", () => {
     host.dispatchEvent(pointer("pointerdown", 0, 100, 0));
     host.dispatchEvent(pointer("pointermove", 50, 100, 16));
     await flush();
-    host.dispatchEvent(pointer("pointermove", 130, 100, 32));
+    host.dispatchEvent(pointer("pointermove", 180, 100, 32));
     await flush();
-    // Progress is 130 / 100 on a 200px host: clamped to 1, 0.3 overshoot.
+    // Recognized at x=50, so progress is (180 - 50) / 100 on a 200px host:
+    // clamped to 1, 0.3 overshoot.
     expect(scene.operations.value[0]).toMatchObject({ progress: 1 });
     expect(scene.operations.value[0]!.overshoot).toBeCloseTo(0.3);
     scene.styleForNode(scene.operations.value[0]!.targetKey);
     expect(contexts.at(-1)!.overshoot).toBeCloseTo(0.3);
 
-    host.dispatchEvent(pointer("pointermove", -20, 100, 48));
+    host.dispatchEvent(pointer("pointermove", 30, 100, 48));
     await flush();
     expect(scene.operations.value[0]).toMatchObject({ progress: 0 });
     expect(scene.operations.value[0]!.overshoot).toBeCloseTo(-0.2);
@@ -394,7 +395,8 @@ describe(".onArm() and .onDisarm()", () => {
       host.dispatchEvent(pointer("pointermove", x, 100, t));
       await flush();
     }
-    // Default arming is distance-based: 25% of the 200px host is 50px.
-    expect(events).toEqual(["arm 0.30", "disarm 0.20", "arm 0.50"]);
+    // Default arming is distance-based: 25% of the 200px host is 50px,
+    // measured from x=180 where the gesture was recognized.
+    expect(events).toEqual(["arm 0.25", "disarm 0.15", "arm 0.45"]);
   });
 });

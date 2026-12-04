@@ -111,7 +111,27 @@ export interface OriginGestureDirectionOptions {
    * @defaultValue the host's width (horizontal) or height (vertical)
    */
   readonly distance?: OriginGestureProgressDistance;
+  /**
+   * Where operation progress is measured from.
+   *
+   * See {@link OriginGestureProgressAnchor}.
+   *
+   * @defaultValue `"recognition"`
+   */
+  readonly progressFrom?: OriginGestureProgressAnchor;
 }
+
+/**
+ * Point from which a recognized gesture measures its progress.
+ *
+ * - `"recognition"`: the pointer position at which movement crossed the
+ *   intent threshold. The animation starts at zero and follows the pointer
+ *   from there, with no visible jump.
+ * - `"pointerdown"`: the original pointer-down position. The animation jumps
+ *   forward by the movement needed to recognize, so the content stays exactly
+ *   under the finger.
+ */
+export type OriginGestureProgressAnchor = "recognition" | "pointerdown";
 
 /**
  * Movement that counts as full progress: a CSS length, or a function that
@@ -134,7 +154,10 @@ export interface OriginGestureCompletionContext {
   readonly progress: number;
   /** Latest normalized progress units per second. */
   readonly velocity: number;
-  /** Directed movement from pointer-down in CSS pixels. */
+  /**
+   * Directed movement in CSS pixels, measured from the same point as
+   * `progress` (see {@link OriginGestureDirectionOptions.progressFrom}).
+   */
   readonly distance: number;
   /** Absolute cross-axis movement from pointer-down in CSS pixels. */
   readonly crossDistance: number;

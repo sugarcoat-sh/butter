@@ -456,11 +456,12 @@ change a definition already produced from it.
 `.to.left()`, `.to.right()`, `.to.up()`, and `.to.down()` accept optional
 `OriginGestureDirectionOptions`:
 
-| Field           | Default | Description                                       |
-| --------------- | ------- | ------------------------------------------------- |
-| `threshold`     | `8`     | Directed CSS pixels required before capture       |
-| `axisDominance` | `1.15`  | Directed/cross-axis ratio required before capture |
-| `distance`      | host    | Movement that counts as full progress             |
+| Field           | Default         | Description                                                 |
+| --------------- | --------------- | ----------------------------------------------------------- |
+| `threshold`     | `8`             | Directed CSS pixels required before capture                 |
+| `axisDominance` | `1.15`          | Directed/cross-axis ratio required before capture           |
+| `distance`      | host            | Movement that counts as full progress                       |
+| `progressFrom`  | `"recognition"` | Measure progress from the capture point or the pointer-down |
 
 `distance` is resolved at pointer-down: a number in pixels, a CSS length
 (percentages are of the host), or a function `({ host, bounds }) => pixels`.
@@ -470,6 +471,11 @@ of the screen wide, so the drawer stays under the finger:
 ```ts
 gesture.to.right({ distance: () => drawer.value?.offsetWidth ?? 300 });
 ```
+
+With `progressFrom: "recognition"` the animation starts at zero once the
+gesture is recognized and follows the pointer from there, with no jump. With
+`"pointerdown"` it jumps forward by the movement needed to recognize, so the
+content stays exactly under the finger.
 
 If `.complete()` is omitted, the choreography's `commitThreshold` and
 `commitVelocity` decide release normally.
@@ -583,12 +589,12 @@ Recognition is measured from where the pointer went down and keeps watching
 until the pointer lifts, so a slightly wobbly or backward start only delays
 it.
 
-Progress is directed distance divided by the gesture's `distance` (by default
-the host's width or height). Past either end, the excess reaches
-choreographies as `overshoot`. Release velocity is normalized by the same
-distance and measured as the trend of the last 100ms of samples, so uneven
-touch timing does not distort it and a pointer held still before release has
-no flick.
+Progress is directed distance, measured from the `progressFrom` anchor,
+divided by the gesture's `distance` (by default the host's width or height).
+Past either end, the excess reaches choreographies as `overshoot`. Release
+velocity is normalized by the same distance and measured as the trend of the
+last 100ms of samples, so uneven touch timing does not distort it and a
+pointer held still before release has no flick.
 
 An asynchronous navigation factory is supported. If it resolves after the
 pointer was released or cancelled, the stale result is discarded.
@@ -833,7 +839,9 @@ internal action.
 - `OriginGestureStartContext`: pointer-down event, origin, host, bounds, and
   local/client point.
 - `OriginGestureCompletionContext`: release metrics and origin/DOM context.
-- `OriginGestureDirectionOptions`: `threshold` and `axisDominance`.
+- `OriginGestureDirectionOptions`: `threshold`, `axisDominance`, `distance`,
+  and `progressFrom`.
+- `OriginGestureProgressAnchor`: `"recognition"` or `"pointerdown"`.
 - `OriginGestureBinding`: host style and four pointer handlers.
 - `OriginGestureSurfaceProps`: shared host tag and completed definition list.
 - `MaybeOriginNavigationIntent`: synchronous or asynchronous nullable

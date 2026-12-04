@@ -318,7 +318,7 @@ const MIN_VELOCITY_SPAN = 8;
  * the host's size along the gesture axis), so `1` means one full distance.
  */
 export class DirectionalTracker {
-  /** Directed distance from the start, in CSS pixels. */
+  /** Directed distance from the progress anchor, in CSS pixels. */
   distance = 0;
   /** Absolute cross-axis distance from the start, in CSS pixels. */
   crossDistance = 0;
@@ -332,6 +332,8 @@ export class DirectionalTracker {
   velocity = 0;
 
   private readonly samples: { time: number; position: number }[];
+  /** Directed distance from the start at which progress counts from zero. */
+  private anchor = 0;
 
   constructor(
     private readonly direction: OriginGestureDirection,
@@ -357,13 +359,21 @@ export class DirectionalTracker {
     };
   }
 
+  /**
+   * Measure distance and progress from `event`'s position from now on, so
+   * they start at zero there. Velocity is unaffected.
+   */
+  anchorAt(event: Pick<PointerSample, "clientX" | "clientY">): void {
+    this.anchor = this.displacement(event).distance;
+  }
+
   /** Record a sample, updating distance, progress, and velocity. */
   sample(event: PointerSample): void {
     const { distance, crossDistance } = this.displacement(event);
-    this.distance = distance;
+    this.distance = distance - this.anchor;
     this.crossDistance = crossDistance;
     const size = Math.max(1, this.axisSize());
-    this.rawProgress = distance / size;
+    this.rawProgress = this.distance / size;
 
     const samples = this.samples;
     samples.push({ time: event.timeStamp, position: distance });
@@ -577,6 +587,10 @@ export class GestureRecognizer {
       session.captured = true;
       session.host.setPointerCapture?.(session.pointerId);
       event.preventDefault();
+      // Start progress at zero here rather than jumping by the movement it
+      // took to recognize, unless the definition asks for pointer-down.
+      if (session.definition.recognition.progressFrom !== "pointerdown")
+        session.tracker.anchorAt(event);
       session.tracker.sample(event);
       this.updateArming(session, event);
       const action = await this.resolveAction(session.definition);
