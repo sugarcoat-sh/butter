@@ -27,6 +27,15 @@ function createWindow() {
     },
   })
 
+  // The renderer only ever shows the bundled app: refuse popups, and refuse
+  // navigating the window anywhere outside the app's own origin.
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.webContents.on('will-navigate', (event, url) => {
+    const current = new URL(window.webContents.getURL())
+    const next = new URL(url)
+    if (next.protocol !== current.protocol || next.host !== current.host) event.preventDefault()
+  })
+
   const developmentUrl = process.env.VITE_DEV_SERVER_URL
   if (developmentUrl) void window.loadURL(developmentUrl)
   else void window.loadFile(path.resolve(directory, '../demo/dist/index.html'))
