@@ -1,0 +1,677 @@
+/* ---------------------------------------------------------------------------
+ * Tokens
+ * ------------------------------------------------------------------------- */
+
+:root {
+  color-scheme: light dark;
+  --bg: #f4f4f6;
+  --surface: #ffffff;
+  --surface-2: #f0f0f3;
+  --border: #e2e2e8;
+  --text: #17171c;
+  --muted: #6b6b78;
+  --accent: #6d5dfc;
+  --accent-text: #ffffff;
+  --radius: 10px;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e0e12;
+    --surface: #17171d;
+    --surface-2: #202028;
+    --border: #2a2a34;
+    --text: #ececf1;
+    --muted: #9696a3;
+    --accent: #8b7fff;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---------------------------------------------------------------------------
+ * Layout
+ * ------------------------------------------------------------------------- */
+
+.app {
+  display: grid;
+  grid-template-columns: 300px minmax(420px, 1fr) 460px;
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "header header header"
+    "controls stage output";
+  height: 100vh;
+}
+
+.app-header {
+  grid-area: header;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.app-header h1 {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.app-header h1 span {
+  color: var(--muted);
+  font-weight: 450;
+}
+
+.app-header a {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.app-controls,
+.app-output {
+  overflow-y: auto;
+  background: var(--surface);
+}
+
+.app-controls {
+  grid-area: controls;
+  border-right: 1px solid var(--border);
+}
+
+.app-output {
+  grid-area: output;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border-left: 1px solid var(--border);
+}
+
+.app-stage {
+  grid-area: stage;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 20px;
+  overflow: auto;
+}
+
+@media (max-width: 1180px) {
+  .app {
+    grid-template-columns: 300px 1fr;
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas:
+      "header header"
+      "controls stage"
+      "controls output";
+  }
+
+  .app-output {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 760px) {
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+
+  /* The phone first, so the result of every control stays in reach. */
+  .app-stage {
+    order: -1;
+    padding: 16px 8px;
+  }
+
+  .app-header {
+    order: -2;
+  }
+
+  .app-controls {
+    border-right: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Shared controls
+ * ------------------------------------------------------------------------- */
+
+.button {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.button--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.button--primary:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+
+.segmented {
+  display: flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.segmented button {
+  flex: 1;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.segmented button.is-selected {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+
+.segmented button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.card h2 {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------------------
+ * Controls panel
+ * ------------------------------------------------------------------------- */
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.field-group h2 {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.field-hint {
+  margin-top: -6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.field-label output {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.field--range input {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.field--toggle {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 500;
+}
+
+.field--toggle input {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+
+.field.is-disabled {
+  opacity: 0.4;
+}
+
+.preset-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.preset {
+  padding: 8px 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.preset:hover {
+  background: var(--surface-2);
+}
+
+.preset.is-selected {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------------------
+ * Simulator
+ * ------------------------------------------------------------------------- */
+
+.simulator {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.device {
+  position: relative;
+  /* Real CSS size, never transformed: see DeviceFrame.vue. */
+  width: min(375px, 100vw - 16px);
+  height: min(780px, calc(100vh - 230px));
+  min-height: 560px;
+  padding: 12px;
+  border-radius: 54px;
+  background: #0b0b0e;
+  box-shadow:
+    0 0 0 2px #2c2c33,
+    0 30px 60px -20px rgb(0 0 0 / 0.45);
+}
+
+.device-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 42px;
+  background: #000;
+  /* The phone's safe area, consumed by the simulated screens. */
+  --safe-top: 52px;
+  --safe-bottom: 28px;
+}
+
+.device-island {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  width: 110px;
+  height: 32px;
+  border-radius: 20px;
+  background: #000;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.device-home-indicator {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  width: 120px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.7);
+  mix-blend-mode: difference;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.scrubber {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(375px, 100vw - 16px);
+}
+
+.scrubber-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scrubber-spacer {
+  flex: 1;
+}
+
+.scrubber-hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.scrubber .segmented button {
+  padding: 4px 10px;
+}
+
+.scrubber-range {
+  flex: 1;
+  min-width: 120px;
+  accent-color: var(--accent);
+}
+
+.scrubber-value {
+  width: 3.5em;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--muted);
+}
+
+.scrubber-error {
+  color: #d33;
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Output panels
+ * ------------------------------------------------------------------------- */
+
+.code-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.code-panel pre {
+  margin: 0;
+  padding: 12px;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.inspector {
+  padding: 12px;
+}
+
+.inspector h3 {
+  margin-top: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.inspector-nodes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inspector-nodes li {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.badge {
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.badge[data-state="active"] {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+.badge[data-state="transitioning"] {
+  background: color-mix(in srgb, orange 20%, transparent);
+  color: darkorange;
+}
+
+.inspector-operation {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.inspector-operation progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+/* ---------------------------------------------------------------------------
+ * Simulated app (inside the device). Fixed light palette, like a real app.
+ * ------------------------------------------------------------------------- */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
+  background: #fbfaf8;
+  color: #1d1b18;
+  color-scheme: light;
+}
+
+.screen-header {
+  padding: 16px 20px 12px;
+}
+
+.screen-header h1 {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.screen-header p {
+  color: #8a857d;
+}
+
+.item-list {
+  margin: 0;
+  padding: 0 12px;
+  list-style: none;
+}
+
+.item-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 8px;
+  border: 0;
+  border-bottom: 1px solid #eeebe6;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item-row:active {
+  background: #f1eee9;
+}
+
+.item-swatch {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(
+    135deg,
+    hsl(var(--hue) 85% 72%),
+    hsl(calc(var(--hue) + 30) 75% 55%)
+  );
+}
+
+.item-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.item-text small {
+  color: #8a857d;
+}
+
+.item-chevron {
+  color: #c2bdb5;
+  font-size: 22px;
+}
+
+.screen--detail {
+  background: hsl(var(--hue) 60% 97%);
+}
+
+.screen-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+.nav-back {
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  color: hsl(var(--hue) 70% 38%);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.nav-depth {
+  margin-left: auto;
+  color: #8a857d;
+  font-size: 12px;
+}
+
+.detail-hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 220px;
+  margin: 4px 16px 0;
+  padding: 20px;
+  border-radius: 24px;
+  background: linear-gradient(
+    150deg,
+    hsl(var(--hue) 85% 72%),
+    hsl(calc(var(--hue) + 35) 70% 48%)
+  );
+  color: #fff;
+}
+
+.detail-hero h1 {
+  font-size: 32px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px;
+  color: #4d4943;
+}
+
+.detail-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.detail-actions .button {
+  border-color: #e6e1da;
+  background: #fff;
+  color: #1d1b18;
+}
+
+.detail-actions .button--primary {
+  flex: 1;
+  border-color: transparent;
+  background: hsl(var(--hue) 70% 42%);
+  color: #fff;
+}

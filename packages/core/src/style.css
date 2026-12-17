@@ -1,374 +1,54 @@
-:root {
-  --nvr-duration: 360ms;
-  --nvr-scrim: rgba(0, 0, 0, 0.32);
-  --nvr-safe-top: env(safe-area-inset-top, 0px);
-  --nvr-safe-right: env(safe-area-inset-right, 0px);
-  --nvr-safe-bottom: env(safe-area-inset-bottom, 0px);
-  --nvr-safe-left: env(safe-area-inset-left, 0px);
-  --nvr-sheet-top-gap: 8px;
-  --nvr-sheet-radius: 22px;
-}
-
-html,
-body,
-#app {
-  min-height: 100%;
-  overscroll-behavior: none;
-}
-
-.nvr-navigator,
-.nvr-router-view {
+.vitrine-scene {
   position: relative;
   width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
-}
-
-.nvr-navigator {
-  touch-action: pan-y pinch-zoom;
-}
-
-.nvr-router-view {
   isolation: isolate;
-  contain: layout paint style;
-}
-
-.nvr-view {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: var(--nvr-view-background, #fff);
-  transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
-  will-change: transform, opacity, border-radius;
-}
-
-/* A composited overlay avoids applying a changing CSS filter to an entire
-   route subtree, which is especially expensive in iOS WebKit. */
-.nvr-view::after {
-  position: absolute;
-  z-index: 2147483646;
-  inset: 0;
+  contain: layout paint;
   background: #000;
-  content: "";
-  opacity: 0;
-  pointer-events: none;
-  will-change: opacity;
 }
 
-.nvr-view--active {
-  z-index: 2;
+.vitrine-node {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
-.nvr-view--inactive {
-  z-index: 0;
-  visibility: hidden;
-  pointer-events: none;
+.vitrine-node > * {
+  width: 100%;
+  height: 100%;
 }
 
-.nvr-view--underlay {
-  z-index: 1;
-  visibility: visible;
-  pointer-events: none;
-  transform: scale(0.96);
-  border-radius: 18px;
-}
-
-.nvr-view--underlay::after {
-  opacity: 0.24;
-}
-
-.nvr-view--from,
-.nvr-view--to {
-  visibility: visible;
-}
-
-.nvr-view--from {
-  z-index: 3;
-}
-.nvr-view--to {
-  z-index: 2;
-}
-
-/* A committed sheet remains below the device status area. Retaining the
-   presentation on the entry keeps this geometry after the transaction ends. */
-.nvr-view[data-native-view-presentation="sheet"] {
-  top: calc(var(--nvr-safe-top) + var(--nvr-sheet-top-gap));
-  border-radius: var(--nvr-sheet-radius) var(--nvr-sheet-radius) 0 0;
-}
-
-.nvr-view[data-native-view-presentation="sheet"][data-native-sheet-surface] {
-  background: transparent;
-}
-
-.nvr-router-view[data-native-presentation="push"][data-native-direction="forward"]
-  .nvr-view--from,
-.nvr-router-view[data-native-presentation="reveal"][data-native-direction="forward"]
-  .nvr-view--from {
-  transform: translate3d(calc(var(--native-progress) * -28%), 0, 0);
-}
-
-.nvr-router-view[data-native-presentation="push"][data-native-direction="forward"]
-  .nvr-view--from::after,
-.nvr-router-view[data-native-presentation="reveal"][data-native-direction="forward"]
-  .nvr-view--from::after {
-  opacity: calc(var(--native-progress) * 0.12);
-}
-
-.nvr-router-view[data-native-presentation="push"][data-native-direction="forward"]
-  .nvr-view--to,
-.nvr-router-view[data-native-presentation="reveal"][data-native-direction="forward"]
-  .nvr-view--to {
-  z-index: 4;
-  transform: translate3d(calc((1 - var(--native-progress)) * 100%), 0, 0);
-  box-shadow: -18px 0 42px rgba(0, 0, 0, 0.28);
-}
-
-.nvr-router-view:is(
-    [data-native-presentation="push"],
-    [data-native-presentation="reveal"]
-  )[data-native-direction="back"]
-  .nvr-view--from {
-  z-index: 4;
-  transform: translate3d(calc(var(--native-progress) * 100%), 0, 0);
-  box-shadow: -18px 0 42px rgba(0, 0, 0, 0.25);
-}
-
-.nvr-router-view:is(
-    [data-native-presentation="push"],
-    [data-native-presentation="reveal"]
-  )[data-native-direction="back"]
-  .nvr-view--to {
-  transform: translate3d(calc((var(--native-progress) - 1) * 28%), 0, 0);
-}
-
-.nvr-router-view:is(
-    [data-native-presentation="push"],
-    [data-native-presentation="reveal"]
-  )[data-native-direction="back"]
-  .nvr-view--to::after {
-  opacity: calc((1 - var(--native-progress)) * 0.12);
-}
-
-/* Sibling routes are adjacent pages, not a foreground/background stack. */
-.nvr-router-view[data-native-presentation="slide"][data-native-direction="forward"]
-  .nvr-view--from {
-  transform: translate3d(calc(var(--native-progress) * -100%), 0, 0);
-}
-
-.nvr-router-view[data-native-presentation="slide"][data-native-direction="forward"]
-  .nvr-view--to {
-  transform: translate3d(calc((1 - var(--native-progress)) * 100%), 0, 0);
-}
-
-.nvr-router-view[data-native-presentation="slide"][data-native-direction="back"]
-  .nvr-view--from {
-  transform: translate3d(calc(var(--native-progress) * 100%), 0, 0);
-}
-
-.nvr-router-view[data-native-presentation="slide"][data-native-direction="back"]
-  .nvr-view--to {
-  transform: translate3d(calc((var(--native-progress) - 1) * 100%), 0, 0);
-}
-
-.nvr-router-view[data-native-presentation="slide"]
-  :is(.nvr-view--from, .nvr-view--to) {
-  z-index: 3;
-  box-shadow: none;
-}
-
-.nvr-router-view[data-native-presentation="modal"] .nvr-view--to,
-.nvr-router-view[data-native-presentation="sheet"] .nvr-view--to {
-  z-index: 4;
-  transform: translate3d(0, calc((1 - var(--native-progress)) * 100%), 0);
-  box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.34);
-}
-
-.nvr-router-view[data-native-presentation="modal"] .nvr-view--to {
-  border-radius: calc((1 - var(--native-progress)) * 24px)
-    calc((1 - var(--native-progress)) * 24px) 0 0;
-}
-
-.nvr-router-view[data-native-presentation="sheet"] .nvr-view--to {
-  border-radius: var(--nvr-sheet-radius) var(--nvr-sheet-radius) 0 0;
-}
-
-.nvr-router-view[data-native-presentation="modal"] .nvr-view--from,
-.nvr-router-view[data-native-presentation="sheet"] .nvr-view--from {
-  transform: scale(calc(1 - var(--native-progress) * 0.04));
-  border-radius: calc(var(--native-progress) * 18px);
-}
-
-.nvr-router-view[data-native-presentation="modal"] .nvr-view--from::after,
-.nvr-router-view[data-native-presentation="sheet"] .nvr-view--from::after {
-  opacity: calc(var(--native-progress) * 0.24);
-}
-
-.nvr-router-view[data-native-presentation="fade"] .nvr-view--from {
-  opacity: calc(1 - var(--native-progress));
-}
-
-.nvr-router-view[data-native-presentation="fade"] .nvr-view--to {
-  opacity: var(--native-progress);
-}
-
-.nvr-gesture-link {
-  touch-action: pan-y pinch-zoom;
+.vitrine-gesture {
   -webkit-user-select: none;
   user-select: none;
 }
 
-.nvr-dismiss-gesture {
-  touch-action: pan-x pinch-zoom;
+/*
+ * Browsers only combine touch-action up to the nearest scroll container, so a
+ * list scrolling inside a horizontal gesture host would otherwise let the
+ * browser take horizontal drags (and cancel the gesture). Each host publishes
+ * its touch-action as an inherited custom property; descendants adopt it.
+ * Zero specificity, so applications can still override any element.
+ */
+.vitrine-gesture :where(*) {
+  touch-action: var(--vitrine-touch-action);
 }
 
-.nvr-sheet {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-end;
-  overflow: hidden;
-}
-
-.nvr-sheet__backdrop {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: var(--nvr-sheet-backdrop, var(--nvr-scrim));
-}
-
-.nvr-sheet__surface {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  width: 100%;
-  min-height: min(72px, 100%);
-  max-height: 100%;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--nvr-sheet-radius) var(--nvr-sheet-radius) 0 0;
-  background: var(--nvr-sheet-background, var(--nvr-view-background, #fff));
-  box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.34);
-}
-
-.nvr-sheet__surface[data-native-sheet-ready="true"] {
-  transition: height 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.nvr-sheet__surface[data-native-sheet-dragging="true"] {
-  transition: none;
-}
-
-.nvr-sheet__handle {
-  display: grid;
-  min-height: 32px;
-  flex: 0 0 32px;
-  place-items: center;
-  border: 0;
-  outline-offset: -3px;
-  cursor: ns-resize;
-  touch-action: none;
-  user-select: none;
-}
-
-.nvr-sheet__handle > span {
-  width: 38px;
-  height: 5px;
-  border-radius: 999px;
-  background: color-mix(in srgb, currentColor 30%, transparent);
-}
-
-.nvr-sheet__body {
-  min-height: 0;
-  flex: 1 1 auto;
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding-bottom: var(--nvr-safe-bottom);
-  touch-action: pan-y;
-}
-
-.nvr-sheet__content {
-  min-height: min-content;
-}
-
-.nvr-router-view[data-native-presentation="modal"][data-native-direction="back"]
-  .nvr-view--from,
-.nvr-router-view[data-native-presentation="sheet"][data-native-direction="back"]
-  .nvr-view--from {
-  z-index: 4;
-  transform: translate3d(0, calc(var(--native-progress) * 100%), 0);
-  border-radius: 22px 22px 0 0;
-}
-
-.nvr-router-view[data-native-presentation="modal"][data-native-direction="back"]
-  .nvr-view--to,
-.nvr-router-view[data-native-presentation="sheet"][data-native-direction="back"]
-  .nvr-view--to {
-  z-index: 2;
-  transform: scale(calc(0.96 + var(--native-progress) * 0.04));
-  border-radius: calc((1 - var(--native-progress)) * 18px);
-  box-shadow: none;
-}
-
-.nvr-router-view:is(
-    [data-native-presentation="modal"],
-    [data-native-presentation="sheet"]
-  )[data-native-direction="back"]
-  .nvr-view--to::after {
-  opacity: calc((1 - var(--native-progress)) * 0.24);
-}
-
-/* A NativeSheet animates its actual surface rather than translating its
-   transparent route-sized wrapper. This makes every sheet height enter from
-   the bottom immediately and keeps the backdrop continuous. */
-.nvr-router-view[data-native-presentation="sheet"]
-  .nvr-view--to[data-native-sheet-surface] {
-  transform: none;
-  box-shadow: none;
-}
-
-.nvr-router-view[data-native-presentation="sheet"]
-  .nvr-view--to[data-native-sheet-surface]
-  .nvr-sheet__surface {
-  transform: translate3d(0, calc((1 - var(--native-progress)) * 100%), 0);
-}
-
-.nvr-router-view[data-native-presentation="sheet"]
-  .nvr-view--to[data-native-sheet-surface]
-  .nvr-sheet__backdrop {
-  opacity: var(--native-progress);
-}
-
-.nvr-router-view[data-native-presentation="sheet"][data-native-direction="back"]
-  .nvr-view--from[data-native-sheet-surface] {
-  transform: none;
-  box-shadow: none;
-}
-
-.nvr-router-view[data-native-presentation="sheet"][data-native-direction="back"]
-  .nvr-view--from[data-native-sheet-surface]
-  .nvr-sheet__surface {
-  transform: translate3d(0, calc(var(--native-progress) * 100%), 0);
-}
-
-.nvr-router-view[data-native-presentation="sheet"][data-native-direction="back"]
-  .nvr-view--from[data-native-sheet-surface]
-  .nvr-sheet__backdrop {
-  opacity: calc(1 - var(--native-progress));
+/* Opted-out subtrees, such as horizontal chip rows, keep their own panning. */
+.vitrine-gesture :where([data-origin-gesture="ignore"]),
+.vitrine-gesture :where([data-origin-gesture="ignore"] *) {
+  touch-action: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nvr-view {
+  .vitrine-node {
     will-change: auto;
-  }
-
-  .nvr-sheet__surface {
-    transition: none;
   }
 }

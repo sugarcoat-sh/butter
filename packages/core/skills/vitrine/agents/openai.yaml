@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build with Vitrine"
+  short_description: "Build routeless Vue apps with @patisserie/vitrine"
+  default_prompt: "Use $vitrine to build this Vue app with routeless, component-owned navigation and transitions."

@@ -1,7 +1,0 @@
-{
-  "extends": "../../tsconfig.app.json",
-  "compilerOptions": {
-    "tsBuildInfoFile": "../../node_modules/.tmp/router-guard-history.tsbuildinfo"
-  },
-  "include": ["src/**/*.ts", "src/**/*.vue", "vite.config.ts"]
-}

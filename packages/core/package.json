@@ -1,26 +1,63 @@
 {
-  "name": "@native-vue-router/core",
-  "version": "0.1.0",
+  "name": "@patisserie/vitrine",
+  "version": "0.1.1-experimental.0",
+  "description": "Routeless, component-owned scene transitions and gesture recognition for Vue 3.",
   "type": "module",
   "license": "MIT",
-  "files": [
-    "dist"
-  ],
-  "sideEffects": [
-    "./dist/style.css"
-  ],
-  "scripts": {
-    "build": "vite build --config vite.config.ts && vue-tsc -p tsconfig.json --emitDeclarationOnly"
+  "repository": {
+    "type": "git",
+    "url": "git+https://git.harvmaster.com/Harvmaster/Native-Router-Vue.git",
+    "directory": "packages/core"
   },
+  "keywords": [
+    "vue",
+    "transitions",
+    "gestures",
+    "navigation",
+    "animation"
+  ],
+  "files": [
+    "dist",
+    "docs",
+    "skills",
+    "API.md",
+    "README.md"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./style.css": "./dist/style.css"
+    "./style.css": "./dist/style.css",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "./dist/style.css"
+  ],
+  "scripts": {
+    "build": "vite build && vue-tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:feel": "NODE_ENV=development vite build --mode development --config verify/browser/app/vite.config.mjs && node verify/browser/run.mjs",
+    "bench": "vitest bench --run --config verify/vitest.config.ts",
+    "typecheck": "vue-tsc -p tsconfig.json --noEmit",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "peerDependencies": {
-    "vue": "^3.5.0",
-    "vue-router": "^5.0.0"
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/tsconfig": "^0.9.1",
+    "happy-dom": "^21.0.4",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.47",
+    "vue-tsc": "^3.4.3"
   }
 }

@@ -1,6 +1,6 @@
-import { defineConfig } from "vite";
-import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import vue from "@vitejs/plugin-vue";
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [vue()],
@@ -8,11 +8,17 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     lib: {
-      entry: resolve(__dirname, "src/index.ts"),
+      entry: fileURLToPath(new URL("src/index.ts", import.meta.url)),
       formats: ["es"],
       fileName: "index",
       cssFileName: "style",
     },
-    rollupOptions: { external: ["vue", "vue-router"] },
+    // Vue is supplied by the consuming application so every scene shares the
+    // application's renderer. There is intentionally no router dependency.
+    rollupOptions: { external: ["vue"] },
+  },
+  test: {
+    environment: "happy-dom",
+    include: ["tests/**/*.test.ts"],
   },
 });

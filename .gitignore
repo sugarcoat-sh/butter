@@ -1,31 +1,17 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
 node_modules
 dist
-dist-ssr
+dev-dist
 coverage
-playwright-report
-test-results
-apps/demo/dev-dist
 .vite
 *.local
+*.log
+*.tsbuildinfo
 
-# Editor directories and files
-.vscode
+# Editors and OS
+.vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
 *.sw?
 
 docker-compose.yml

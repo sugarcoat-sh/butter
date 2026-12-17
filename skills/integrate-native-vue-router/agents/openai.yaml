@@ -1,4 +1,0 @@
-interface:
-  display_name: "Integrate Native Vue Router"
-  short_description: "Add native navigation to Vue Router apps"
-  default_prompt: "Use $integrate-native-vue-router to integrate Native Vue Router into this Vue project."
