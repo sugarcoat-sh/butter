@@ -384,17 +384,20 @@ class Scene implements OriginScene {
     // Only a scene at rest has a pose the new operation must continue from.
     const poses =
       DEV && this.operations.value.length === 0 ? this.capturePoses() : null;
+    // Choreographies that never read host rects opt out of measuring, which
+    // would otherwise force the new target's style and layout in script.
+    const measures = action.choreography.measure !== false;
     const operation = this.graph.begin(
       originKey,
       action,
-      this.measure(originKey),
+      measures ? this.measure(originKey) : undefined,
     );
     const { targetKey } = operation;
 
     // Let Vue mount the target before measuring it. Gesture recognizers
     // buffer pointer progress while this short preparation step is pending.
     await nextTick();
-    operation.targetRect = this.measure(targetKey);
+    if (measures) operation.targetRect = this.measure(targetKey);
     operation.phase = "interactive";
     if (poses) this.warnOnJump(poses, operation);
     return new OperationHandle(this, operation, targetKey);

@@ -250,7 +250,9 @@ export const zoomFromCard = defineOriginChoreography({
 ```
 
 `originRect`, `targetRect`, and the scene viewport are measured after the
-target mounts. The gesture may update progress interactively or a normal click
+target mounts. A choreography that never reads the two rects can set
+`measure: false` to skip measuring them, which keeps a large target's layout
+out of the operation's first frame. The gesture may update progress interactively or a normal click
 can call `useOrigin().perform(action)`.
 
 Transforms are concatenated from the oldest origin frame to the newest local

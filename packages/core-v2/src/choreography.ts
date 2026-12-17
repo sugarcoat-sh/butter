@@ -143,6 +143,17 @@ export interface OriginChoreography {
    */
   readonly persistAtRest?: boolean;
   /**
+   * Whether `effects` reads `originRect` or `targetRect`.
+   *
+   * Measuring the target forces its style and layout synchronously right
+   * after it mounts, inside the operation's first frame. Set `false` when the
+   * effects only use progress and `viewport`: the scene then skips measuring
+   * both hosts and leaves both rects `undefined`.
+   *
+   * @defaultValue `true`
+   */
+  readonly measure?: boolean;
+  /**
    * Settling spring after release. A drawer, a sheet, and a full-page push
    * usually want different springs.
    */
@@ -277,6 +288,7 @@ const percent = (value: number) => `${(value * 100).toFixed(4)}%`;
  */
 export const slideLeft = defineOriginChoreography({
   name: "slide-left",
+  measure: false,
   effects: ({ progress }) => ({
     source: {
       transform: `translate3d(${percent(progress * -0.24)}, 0, 0) scale(${1 - progress * 0.025})`,
@@ -294,6 +306,7 @@ export const slideLeft = defineOriginChoreography({
  */
 export const slideRight = defineOriginChoreography({
   name: "slide-right",
+  measure: false,
   effects: ({ progress }) => ({
     source: {
       transform: `translate3d(${percent(progress)}, 0, 0)`,
@@ -312,6 +325,7 @@ export const slideRight = defineOriginChoreography({
  */
 export const fade = defineOriginChoreography({
   name: "fade",
+  measure: false,
   effects: ({ progress }) => ({
     source: { opacity: 1 - progress },
     target: { opacity: progress },

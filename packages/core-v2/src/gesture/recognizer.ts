@@ -3,6 +3,7 @@ import {
   onScopeDispose,
   shallowRef,
   toValue,
+  triggerRef,
   type MaybeRefOrGetter,
 } from "vue";
 import type { OriginAction } from "../navigation";
@@ -804,6 +805,8 @@ export const useOriginGestures = (
 
   // The host element, for scroll-edge state and selector scrollers.
   const host = shallowRef<HTMLElement | null>(null);
+  // Last element passed to the ref callback, kept outside reactivity.
+  let attached: HTMLElement | null = null;
   // Bumped by scroll events; touch-action re-reads scroll edges on change.
   const scrolled = shallowRef(0);
   const directional = supportsDirectionalPan();
@@ -873,8 +876,15 @@ export const useOriginGestures = (
       return listeners.value as Record<string, (event: Event) => void>;
     },
     ref: (element) => {
-      host.value = element instanceof HTMLElement ? element : null;
-      scrolled.value += 1;
+      // Vue calls a function ref on every patch of its element, and some Vue
+      // 3.5 releases call it with the render effect still tracking. So only
+      // an actual change of element writes state, and nothing reactive is
+      // read here; otherwise the host re-renders itself forever.
+      const next = element instanceof HTMLElement ? element : null;
+      if (next === attached) return;
+      attached = next;
+      host.value = next;
+      triggerRef(scrolled);
     },
     onPointerdown: (event) => {
       for (const recognizer of current()) recognizer.pointerDown(event);

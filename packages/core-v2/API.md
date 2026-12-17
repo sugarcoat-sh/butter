@@ -658,9 +658,28 @@ resting relationship so a reciprocal close choreography can take over;
 cancelling back restores it exactly.
 
 Connected resting effects are supported only by retained-history push actions.
+
 They are designed for partial drawers, inspectors, and other presentations
 where both mounted views remain visible after commit. They do not appear in
 `scene.operations`, which reports live interactive/settling edges only.
+
+Set `measure: false` when `effects` never reads `originRect` or `targetRect`.
+The scene then skips measuring the origin and target hosts as an operation
+begins. Measuring the target forces the newly mounted view's style and layout
+synchronously, inside the operation's first frame, which is costly for a large
+view. Both rects are `undefined` for such a choreography. The `slideLeft`,
+`slideRight`, and `fade` presets set it.
+
+```ts
+const openDrawer = defineOriginChoreography({
+  name: "drawer-open",
+  persistAtRest: true,
+  measure: false,
+  effects: ({ progress }) => ({
+    target: { transform: `translateX(${(progress - 1) * 80}%)` },
+  }),
+});
+```
 
 `effects()` may return:
 
@@ -876,8 +895,8 @@ Node-local action context:
 | `velocity`   | Normalized progress units per second                   |
 | `phase`      | `preparing`, `interactive`, `settling`, or `finished`  |
 | `intent`     | `undecided`, `commit`, or `cancel`                     |
-| `originRect` | Origin bounds captured before target mounting          |
-| `targetRect` | Target bounds measured after mounting                  |
+| `originRect` | Origin bounds captured before target mounting\*        |
+| `targetRect` | Target bounds measured after mounting\*                |
 | `viewport`   | Scene-container bounds, with browser viewport fallback |
 | `overshoot`  | Drag distance past either end of `progress`, else `0`  |
 
@@ -895,7 +914,8 @@ effects: ({ progress, overshoot }) => ({
 The settling spring starts from the overshot position, so a rubber-banded drag
 springs back continuously.
 
-Rect values are viewport CSS pixels.
+Rect values are viewport CSS pixels. \*Both rects are `undefined` when the
+choreography sets `measure: false`.
 
 ### Diagnostic types
 
