@@ -8,7 +8,7 @@ import {
   type OriginAction,
   type OriginGestureDefinition,
   type OriginView,
-} from "@patisserie/vitrine";
+} from "@sugarcoat-sh/butter";
 import type { GestureConfig } from "./config";
 import { backDirection, backPlacement, forwardDirection } from "./directions";
 import { effectAt, transitionMotion } from "./motion";

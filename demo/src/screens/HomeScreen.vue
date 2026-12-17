@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { OriginGestureSurface } from "@patisserie/vitrine";
+import { OriginGestureSurface } from "@sugarcoat-sh/butter";
 import { useScreenNavigation } from "../playground/navigation";
 import { items } from "./data";
 import { detailView } from "./views";

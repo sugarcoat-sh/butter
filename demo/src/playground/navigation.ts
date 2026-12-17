@@ -3,7 +3,7 @@ import {
   useOrigin,
   type OriginAction,
   type OriginView,
-} from "@patisserie/vitrine";
+} from "@sugarcoat-sh/butter";
 import {
   backAction,
   pushAction,

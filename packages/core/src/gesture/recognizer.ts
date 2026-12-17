@@ -842,7 +842,7 @@ export const useOriginGestures = (
       touchAction: value,
       // Inherited by descendants through the package stylesheet, so nested
       // scroll containers (where browsers restart touch-action) keep it too.
-      "--vitrine-touch-action": value,
+      "--butter-touch-action": value,
     };
   });
 

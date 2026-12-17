@@ -1,4 +1,4 @@
-import { originView } from "@patisserie/vitrine";
+import { originView } from "@sugarcoat-sh/butter";
 import DetailScreen from "./DetailScreen.vue";
 import HomeScreen from "./HomeScreen.vue";
 import { itemAt } from "./data";

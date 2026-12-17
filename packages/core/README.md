@@ -1,6 +1,6 @@
-# Vitrine
+# Butter
 
-`@patisserie/vitrine` is a routeless scene compositor for Vue 3. A mounted
+`@sugarcoat-sh/butter` is a routeless scene compositor for Vue 3. A mounted
 component can originate a transition that creates another component, moves both
 relative to the origin's coordinate frame, and keeps the previous instance
 mounted until a committed back operation pops the newer entry.
@@ -15,15 +15,15 @@ The complete function, component, option, and type reference is in
 ## Install
 
 ```sh
-npm install @patisserie/vitrine
+npm install @sugarcoat-sh/butter
 ```
 
 ```ts
-import "@patisserie/vitrine/style.css";
+import "@sugarcoat-sh/butter/style.css";
 ```
 
 The repository has an agent skill at
-[`skills/vitrine`](../../skills/vitrine/SKILL.md) describing how to build with
+[`skills/butter`](../../skills/butter/SKILL.md) describing how to build with
 the library.
 
 ## Playground
@@ -41,8 +41,8 @@ npm run dev
 Create a scene with a component recipe:
 
 ```ts
-import { createOriginScene, originView } from "@patisserie/vitrine";
-import "@patisserie/vitrine/style.css";
+import { createOriginScene, originView } from "@sugarcoat-sh/butter";
+import "@sugarcoat-sh/butter/style.css";
 import HomeView from "./HomeView.vue";
 
 export const scene = createOriginScene({
@@ -54,7 +54,7 @@ Render it:
 
 ```vue
 <script setup lang="ts">
-import { OriginScene } from "@patisserie/vitrine";
+import { OriginScene } from "@sugarcoat-sh/butter";
 import { scene } from "./scene";
 </script>
 
@@ -73,7 +73,7 @@ import {
   gesture,
   originView,
   slideLeft,
-} from "@patisserie/vitrine";
+} from "@sugarcoat-sh/butter";
 import ProfileView from "./ProfileView.vue";
 
 const openProfile = gesture.to
@@ -108,7 +108,7 @@ pass them to the policy-neutral host:
 
 ```vue
 <script setup lang="ts">
-import { OriginGestureSurface } from "@patisserie/vitrine";
+import { OriginGestureSurface } from "@sugarcoat-sh/butter";
 
 const gestures = [forwardGesture, backGesture] as const;
 </script>
@@ -131,7 +131,7 @@ import {
   gesture,
   slideRight,
   useOriginGesture,
-} from "@patisserie/vitrine";
+} from "@sugarcoat-sh/butter";
 
 const goBack = useOriginGesture(
   gesture.from
@@ -158,7 +158,12 @@ Use `replace()` for completed one-way flows such as Payment Details →
 Confirmation:
 
 ```ts
-import { originView, replace, slideLeft, useOrigin } from "@patisserie/vitrine";
+import {
+  originView,
+  replace,
+  slideLeft,
+  useOrigin,
+} from "@sugarcoat-sh/butter";
 import OrderConfirmationView from "./OrderConfirmationView.vue";
 
 const origin = useOrigin();
@@ -193,7 +198,7 @@ A choreography returns independent effects for its source, target, and their
 shared frame:
 
 ```ts
-import { defineOriginChoreography } from "@patisserie/vitrine";
+import { defineOriginChoreography } from "@sugarcoat-sh/butter";
 
 export const zoomFromCard = defineOriginChoreography({
   name: "zoom-from-card",

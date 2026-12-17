@@ -165,7 +165,7 @@ describe("origin-relative scene graph", () => {
     mountedApps.push(app);
     app.mount(host);
     expect(
-      (host.querySelector(".vitrine-scene") as HTMLElement | null)?.style
+      (host.querySelector(".butter-scene") as HTMLElement | null)?.style
         .position,
     ).toBe("relative");
 

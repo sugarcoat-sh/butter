@@ -22,7 +22,7 @@ const gesture = useOriginGesture(() => props.gesture);
     :is="as"
     :ref="gesture.ref"
     v-bind="{ ...$attrs, ...gesture.listeners }"
-    class="vitrine-gesture"
+    class="butter-gesture"
     :style="gesture.style"
     @pointerdown="gesture.onPointerdown"
     @pointermove="gesture.onPointermove"

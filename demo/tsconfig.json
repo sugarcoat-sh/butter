@@ -3,7 +3,7 @@
   "compilerOptions": {
     "types": ["node", "vite/client"],
     "paths": {
-      "@patisserie/vitrine": ["../packages/core/src/index.ts"]
+      "@sugarcoat-sh/butter": ["../packages/core/src/index.ts"]
     }
   },
   "include": [

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { OriginGestureSurface } from "@patisserie/vitrine";
+import { OriginGestureSurface } from "@sugarcoat-sh/butter";
 import { useScreenNavigation } from "../playground/navigation";
 import { itemAt } from "./data";
 import { detailView } from "./views";

@@ -19,7 +19,7 @@ onBeforeUnmount(() => props.scene.registerContainer(null));
   -->
   <main
     ref="root"
-    class="vitrine-scene"
+    class="butter-scene"
     :style="{
       position: 'relative',
       width: '100%',

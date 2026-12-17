@@ -189,7 +189,7 @@ describe("failure warnings", () => {
     await dragLeft(host);
     expect(scene.operations.value).toHaveLength(0);
     expect(warn).toHaveBeenCalledWith(
-      "[vitrine] A gesture's navigate() factory failed.",
+      "[butter] A gesture's navigate() factory failed.",
       new Error("no route"),
     );
   });

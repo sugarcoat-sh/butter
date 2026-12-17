@@ -21,7 +21,7 @@ const surface = useOriginGestures(() => props.gestures);
     :is="as"
     :ref="surface.ref"
     v-bind="{ ...$attrs, ...surface.listeners }"
-    class="vitrine-gesture"
+    class="butter-gesture"
     :style="[$attrs.style, surface.style]"
     @pointerdown="surface.onPointerdown"
     @pointermove="surface.onPointermove"

@@ -54,7 +54,7 @@ export function prefersReducedMotion(): boolean {
 /** Report a recoverable problem to developers without interrupting the UI. */
 export function warn(message: string, error?: unknown): void {
   if (typeof console !== "undefined")
-    console.warn(`[vitrine] ${message}`, ...(error ? [error] : []));
+    console.warn(`[butter] ${message}`, ...(error ? [error] : []));
 }
 
 // Bundlers replace `process.env.NODE_ENV` in dependencies at build time, the

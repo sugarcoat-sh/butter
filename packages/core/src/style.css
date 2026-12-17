@@ -1,4 +1,4 @@
-.vitrine-scene {
+.butter-scene {
   position: relative;
   width: 100%;
   height: 100%;
@@ -10,7 +10,7 @@
   background: #000;
 }
 
-.vitrine-node {
+.butter-node {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -20,12 +20,12 @@
   backface-visibility: hidden;
 }
 
-.vitrine-node > * {
+.butter-node > * {
   width: 100%;
   height: 100%;
 }
 
-.vitrine-gesture {
+.butter-gesture {
   -webkit-user-select: none;
   user-select: none;
 }
@@ -37,18 +37,18 @@
  * its touch-action as an inherited custom property; descendants adopt it.
  * Zero specificity, so applications can still override any element.
  */
-.vitrine-gesture :where(*) {
-  touch-action: var(--vitrine-touch-action);
+.butter-gesture :where(*) {
+  touch-action: var(--butter-touch-action);
 }
 
 /* Opted-out subtrees, such as horizontal chip rows, keep their own panning. */
-.vitrine-gesture :where([data-origin-gesture="ignore"]),
-.vitrine-gesture :where([data-origin-gesture="ignore"] *) {
+.butter-gesture :where([data-origin-gesture="ignore"]),
+.butter-gesture :where([data-origin-gesture="ignore"] *) {
   touch-action: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vitrine-node {
+  .butter-node {
     will-change: auto;
   }
 }

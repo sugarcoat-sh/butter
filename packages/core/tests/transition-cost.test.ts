@@ -118,7 +118,7 @@ describe("host measurement", () => {
     handle.update(0.5);
     for (const node of scene.nodes.value) scene.styleForNode(node.key);
 
-    const hosts = [...document.querySelectorAll(".vitrine-node")];
+    const hosts = [...document.querySelectorAll(".butter-node")];
     expect(
       measure.mock.contexts.filter((it) => hosts.includes(it as Element)),
     ).toEqual([]);

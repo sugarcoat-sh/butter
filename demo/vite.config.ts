@@ -15,10 +15,10 @@ export default defineConfig({
     // Develop against the library source so edits hot-reload in the playground.
     alias: [
       {
-        find: /^@patisserie\/vitrine\/style\.css$/,
+        find: /^@sugarcoat-sh\/butter\/style\.css$/,
         replacement: source("style.css"),
       },
-      { find: /^@patisserie\/vitrine$/, replacement: source("index.ts") },
+      { find: /^@sugarcoat-sh\/butter$/, replacement: source("index.ts") },
     ],
   },
   server: { host: true, allowedHosts },

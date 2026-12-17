@@ -4,7 +4,7 @@ import type {
   OriginOperationHandle,
   OriginScene,
   OriginSceneNode,
-} from "@patisserie/vitrine";
+} from "@sugarcoat-sh/butter";
 import { backAction, pushAction } from "../playground/transition";
 import { detailView } from "../screens/views";
 

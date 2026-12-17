@@ -74,7 +74,7 @@ watch([interactive, moving], ([isInteractive, isMoving]) => {
 <template>
   <section
     ref="host"
-    class="vitrine-node"
+    class="butter-node"
     :style="style"
     :data-origin-node="node.key"
     :data-origin-view="node.view.name ?? node.view.key"

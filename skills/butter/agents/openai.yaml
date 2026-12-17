@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build with Butter"
+  short_description: "Build routeless Vue apps with @sugarcoat-sh/butter"
+  default_prompt: "Use $butter to build this Vue app with routeless, component-owned navigation and transitions."

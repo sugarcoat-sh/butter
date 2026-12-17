@@ -1,4 +1,4 @@
-# Vitrine
+# Butter
 
 Routeless, component-owned scene transitions and gesture recognition for Vue 3.
 
@@ -15,8 +15,8 @@ import {
   gesture,
   originView,
   slideLeft,
-} from "@patisserie/vitrine";
-import "@patisserie/vitrine/style.css";
+} from "@sugarcoat-sh/butter";
+import "@sugarcoat-sh/butter/style.css";
 ```
 
 Start with the [package README](packages/core/README.md), then the
@@ -24,12 +24,12 @@ Start with the [package README](packages/core/README.md), then the
 
 ## Repository
 
-| Path                               | What                                               |
-| ---------------------------------- | -------------------------------------------------- |
-| [`packages/core`](packages/core)   | The `@patisserie/vitrine` library                  |
-| [`demo`](demo)                     | Playground: tune a transition on a simulated phone |
-| [`docs`](docs)                     | Architecture notes                                 |
-| [`skills/vitrine`](skills/vitrine) | Agent skill for building with the library          |
+| Path                             | What                                               |
+| -------------------------------- | -------------------------------------------------- |
+| [`packages/core`](packages/core) | The `@sugarcoat-sh/butter` library                 |
+| [`demo`](demo)                   | Playground: tune a transition on a simulated phone |
+| [`docs`](docs)                   | Architecture notes                                 |
+| [`skills/butter`](skills/butter) | Agent skill for building with the library          |
 
 The repository is an npm workspace; one install at the root covers everything.
 
@@ -66,11 +66,11 @@ only deploys the playground to GitHub Pages on every push to `main`.
 
 - **Every commit on `main`** is published as a development build, such as
   `0.1.2-development.20261217121949`, on the `development` dist-tag:
-  `npm install @patisserie/vitrine@development`.
+  `npm install @sugarcoat-sh/butter@development`.
 - **A release** is a tag matching the package version, on a commit on `main`:
 
   ```sh
-  npm version 0.2.0 -w @patisserie/vitrine   # bump packages/core/package.json
+  npm version 0.2.0 -w @sugarcoat-sh/butter   # bump packages/core/package.json
   git commit -am "Release 0.2.0"
   git tag v0.2.0
   git push origin main v0.2.0

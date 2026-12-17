@@ -1,7 +1,7 @@
 import type {
   OriginGestureProgressAnchor,
   OriginPlacement,
-} from "@patisserie/vitrine";
+} from "@sugarcoat-sh/butter";
 
 export type Edge = "left" | "right" | "top" | "bottom";
 export type GestureRegion = Edge | "anywhere";

@@ -1,11 +1,11 @@
 ---
-name: vitrine
-description: Build, integrate, migrate, extend, or debug Vue 3 applications using the routeless @patisserie/vitrine scene, history, gesture-builder, and choreography APIs. Use for new or existing apps that need component-owned navigation, retained Vue instances, forward/back/replace flows, custom interactive transitions, nested scenes or carousels, connected partial drawers, sheets, dialogs, or native-app-like gesture ownership without Vue Router.
+name: butter
+description: Build, integrate, migrate, extend, or debug Vue 3 applications using the routeless @sugarcoat-sh/butter scene, history, gesture-builder, and choreography APIs. Use for new or existing apps that need component-owned navigation, retained Vue instances, forward/back/replace flows, custom interactive transitions, nested scenes or carousels, connected partial drawers, sheets, dialogs, or native-app-like gesture ownership without Vue Router.
 ---
 
-# Build with Vitrine
+# Build with Butter
 
-Treat Vitrine as a routeless scene and gesture compositor. Views create other
+Treat Butter as a routeless scene and gesture compositor. Views create other
 views from their own mounted origin; there is no route table, URL coordinator,
 `RouterView`, or globally current route.
 
@@ -27,7 +27,7 @@ Identify:
 7. Browser/PWA, Electron, Capacitor, reduced-motion, and accessibility needs.
 
 Do not remove Vue Router from an existing app unless the user explicitly
-authorizes that migration. Vitrine can first own an isolated application
+authorizes that migration. Butter can first own an isolated application
 surface or nested feature.
 
 ## Install and establish the scene
@@ -35,10 +35,10 @@ surface or nested feature.
 Require Vue 3.5 or newer:
 
 ```bash
-npm install @patisserie/vitrine
+npm install @sugarcoat-sh/butter
 ```
 
-Import `@patisserie/vitrine/style.css` exactly once. Create an
+Import `@sugarcoat-sh/butter/style.css` exactly once. Create an
 `OriginScene` from an `originView()` recipe and render one `OriginScene`
 component at the owning boundary.
 
@@ -121,4 +121,4 @@ Run the target formatter, type checker, tests, and production build. Exercise:
 Report the component ownership model, history behavior, gestures and
 choreographies added, retained-instance implications, and verification results.
 Call out URL/hardware-back integration as application-host work rather than
-claiming Vitrine provides it.
+claiming Butter provides it.

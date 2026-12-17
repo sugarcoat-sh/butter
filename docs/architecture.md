@@ -1,6 +1,6 @@
 # Architecture
 
-This describes the internal model of `@patisserie/vitrine`. The source lives in
+This describes the internal model of `@sugarcoat-sh/butter`. The source lives in
 `packages/core/src`; the interactive playground lives in `demo/`.
 
 ## State model

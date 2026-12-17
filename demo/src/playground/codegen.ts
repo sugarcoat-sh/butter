@@ -105,7 +105,7 @@ export function generateCode(config: TransitionConfig): string {
   ];
 
   const blocks = [
-    `import {\n${imports.map((name) => `  ${name},`).join("\n")}\n} from "@patisserie/vitrine";`,
+    `import {\n${imports.map((name) => `  ${name},`).join("\n")}\n} from "@sugarcoat-sh/butter";`,
     `export const transition = defineOriginChoreography({
   name: "custom",
 ${release(config)}  effects: ({ progress: p }) => ({

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { OriginScene } from "@patisserie/vitrine";
+import type { OriginScene } from "@sugarcoat-sh/butter";
 
 defineProps<{ scene: OriginScene }>();
 </script>

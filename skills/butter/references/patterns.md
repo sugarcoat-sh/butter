@@ -1,4 +1,4 @@
-# Vitrine integration patterns
+# Butter integration patterns
 
 ## Contents
 
@@ -14,17 +14,17 @@
 ## Install and bootstrap
 
 ```bash
-npm install @patisserie/vitrine
+npm install @sugarcoat-sh/butter
 ```
 
-The package name is `@patisserie/vitrine`. It has one peer
+The package name is `@sugarcoat-sh/butter`. It has one peer
 dependency: Vue `^3.5.0`. It does not depend on Vue Router.
 
 Create the scene:
 
 ```ts
 // src/scene.ts
-import { createOriginScene, originView } from "@patisserie/vitrine";
+import { createOriginScene, originView } from "@sugarcoat-sh/butter";
 import HomeView from "./views/HomeView.vue";
 
 export const scene = createOriginScene({
@@ -40,8 +40,8 @@ Render it:
 
 ```vue
 <script setup lang="ts">
-import { OriginScene } from "@patisserie/vitrine";
-import "@patisserie/vitrine/style.css";
+import { OriginScene } from "@sugarcoat-sh/butter";
+import "@sugarcoat-sh/butter/style.css";
 import { scene } from "./scene";
 </script>
 
@@ -178,7 +178,7 @@ import {
   slideLeft,
   slideRight,
   useOrigin,
-} from "@patisserie/vitrine";
+} from "@sugarcoat-sh/butter";
 import DetailsView from "./DetailsView.vue";
 
 const origin = useOrigin();
@@ -261,7 +261,7 @@ Use `OriginGesture` when only one definition owns the host:
 Effects are recomputed often. Keep them pure:
 
 ```ts
-import { defineOriginChoreography } from "@patisserie/vitrine";
+import { defineOriginChoreography } from "@sugarcoat-sh/butter";
 
 const percent = (value: number) => `${value * 100}%`;
 

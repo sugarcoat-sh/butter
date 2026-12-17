@@ -1,7 +1,7 @@
 import { computed, reactive, watch } from "vue";
 import { defaultConfig, presets, type TransitionConfig } from "./config";
 
-const STORAGE_KEY = "vitrine-playground:v3";
+const STORAGE_KEY = "butter-playground:v3";
 
 /**
  * Copy values from `source` onto `target`, keeping only keys that exist in

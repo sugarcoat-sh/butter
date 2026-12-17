@@ -98,7 +98,7 @@ describe("gesture builder", () => {
 
     const surface = root.querySelector("#multi-gesture-surface") as HTMLElement;
     expect(surface.tagName).toBe("SECTION");
-    expect(surface.classList.contains("vitrine-gesture")).toBe(true);
+    expect(surface.classList.contains("butter-gesture")).toBe(true);
     expect(surface.style.touchAction).toBe("none");
     expect(surface.style.width).toBe("100%");
     expect(surface.style.height).toBe("100%");
