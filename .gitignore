@@ -15,3 +15,6 @@ coverage
 *.sw?
 
 docker-compose.yml
+
+# Core benchmark baseline
+packages/core/bench/.baseline/

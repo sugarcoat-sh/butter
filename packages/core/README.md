@@ -10,7 +10,7 @@ Vue 3.5 or newer is the only peer dependency.
 
 The complete function, component, option, and type reference is in
 [API.md](./API.md). The internal model is described in
-[docs/architecture.md](./docs/architecture.md).
+[docs/architecture.md](../../docs/architecture.md) in the repository.
 
 ## Install
 
@@ -22,8 +22,9 @@ npm install @patisserie/vitrine
 import "@patisserie/vitrine/style.css";
 ```
 
-The package also ships an agent skill at `skills/vitrine` describing how to
-build with the library.
+The repository has an agent skill at
+[`skills/vitrine`](../../skills/vitrine/SKILL.md) describing how to build with
+the library.
 
 ## Playground
 

@@ -8,9 +8,11 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [vue() as never],
   test: {
-    root: __dirname,
+    root: import.meta.dirname,
     environment: "happy-dom",
     testTimeout: 120_000,
+    // The default reporter hides benchmark tables outside a TTY.
+    reporters: ["verbose"],
     benchmark: { include: ["*.bench.ts"] },
   },
 });

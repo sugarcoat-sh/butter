@@ -1,11 +1,11 @@
 import { createApp, h, nextTick } from "vue";
-import { bench, describe } from "vitest";
+import { test, type Bench } from "vitest";
 import * as next from "../src";
 import * as base from "./.baseline";
 import { component } from "./harness";
 
 type Impl = typeof next;
-const all = { baseline: base as unknown as Impl, rewrite: next };
+const all = { baseline: base as unknown as Impl, current: next };
 const impls = process.env.ONLY
   ? { [process.env.ONLY]: all[process.env.ONLY as keyof typeof all] }
   : all;
@@ -45,57 +45,63 @@ async function liveChain(M: Impl, depth: number) {
   return { scene, handles };
 }
 
-for (const depth of [3, 10]) {
-  describe(`styleForNode, every node, ${depth} live chained operations`, async () => {
-    for (const [name, M] of Object.entries(impls)) {
-      const { scene, handles } = await liveChain(M, depth);
-      let p = 0;
-      bench(
-        name,
-        () => {
-          p = (p + 0.013) % 1;
-          handles[0]!.update(p);
-          for (const node of scene.nodes.value) scene.styleForNode(node.key);
-        },
-        options,
-      );
-    }
-  });
+/**
+ * Registers one benchmark per implementation, built by `setup`, and runs them
+ * as a comparison (or alone under `ONLY=`). Setup runs before timing starts.
+ */
+async function compare(
+  bench: Bench,
+  setup: (M: Impl) => Promise<() => unknown>,
+) {
+  const registrations = [];
+  for (const [name, M] of Object.entries(impls)) {
+    registrations.push(bench(name, await setup(M)));
+  }
+  const [only, ...more] = registrations;
+  if (more.length === 0) await only!.run(options);
+  else await bench.compare(...registrations, options);
 }
 
-describe("push → back cycle (begin + finish, no animation)", () => {
-  for (const [name, M] of Object.entries(impls)) {
+for (const depth of [3, 10]) {
+  test(`styleForNode, every node, ${depth} live chained operations`, ({
+    bench,
+  }) =>
+    compare(bench, async (M) => {
+      const { scene, handles } = await liveChain(M, depth);
+      let p = 0;
+      return () => {
+        p = (p + 0.013) % 1;
+        handles[0]!.update(p);
+        for (const node of scene.nodes.value) scene.styleForNode(node.key);
+      };
+    }));
+}
+
+test("push → back cycle (begin + finish, no animation)", ({ bench }) =>
+  compare(bench, async (M) => {
     const scene = M.createOriginScene({ initial: views[0]! });
     const root = scene.nodes.value[0]!.key;
-    bench(
-      name,
-      async () => {
-        const push = await scene.begin(root, M.forward(views[1]!, motion));
-        await push.finish({ commit: true, animate: false });
-        const pop = await scene.begin(push.targetKey, M.back(motion));
-        await pop.finish({ commit: true, animate: false });
-      },
-      options,
-    );
-  }
-});
+    return async () => {
+      const push = await scene.begin(root, M.forward(views[1]!, motion));
+      await push.finish({ commit: true, animate: false });
+      const pop = await scene.begin(push.targetKey, M.back(motion));
+      await pop.finish({ commit: true, animate: false });
+    };
+  }));
 
-describe("rendered frame: update progress + Vue re-render, 6 live operations", async () => {
-  for (const [name, M] of Object.entries(impls)) {
+test("rendered frame: update progress + Vue re-render, 6 live operations", ({
+  bench,
+}) =>
+  compare(bench, async (M) => {
     const { scene, handles } = await liveChain(M, 6);
     const host = document.createElement("div");
     document.body.append(host);
     createApp({ render: () => h(M.OriginScene, { scene }) }).mount(host);
     await nextTick();
     let p = 0;
-    bench(
-      name,
-      async () => {
-        p = (p + 0.013) % 1;
-        for (const handle of handles) handle.update(p);
-        await nextTick();
-      },
-      options,
-    );
-  }
-});
+    return async () => {
+      p = (p + 0.013) % 1;
+      for (const handle of handles) handle.update(p);
+      await nextTick();
+    };
+  }));

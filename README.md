@@ -24,11 +24,13 @@ Start with the [package README](packages/core/README.md), then the
 
 ## Repository
 
-| Path                             | What                                               |
-| -------------------------------- | -------------------------------------------------- |
-| [`packages/core`](packages/core) | The `@patisserie/vitrine` library                  |
-| [`demo`](demo)                   | Playground: tune a transition on a simulated phone |
-| [`external/bugs`](external/bugs) | Standalone browser bug reproductions               |
+| Path                               | What                                               |
+| ---------------------------------- | -------------------------------------------------- |
+| [`packages/core`](packages/core)   | The `@patisserie/vitrine` library                  |
+| [`demo`](demo)                     | Playground: tune a transition on a simulated phone |
+| [`docs`](docs)                     | Architecture notes                                 |
+| [`skills/vitrine`](skills/vitrine) | Agent skill for building with the library          |
+| [`external/bugs`](external/bugs)   | Standalone browser bug reproductions               |
 
 The repository is an npm workspace; one install at the root covers everything.
 
@@ -41,8 +43,9 @@ npm run build        # library, then playground
 npm run format       # prettier
 ```
 
-The library also has real-browser feel tests and benchmarks; see
-[`packages/core/verify`](packages/core/verify/README.md).
+The library also has
+[real-browser feel tests](packages/core/tests/browser/README.md) and
+[benchmarks](packages/core/bench/README.md).
 
 ## Playground
 
