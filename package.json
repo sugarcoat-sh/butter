@@ -1,7 +1,7 @@
 {
   "name": "@native-vue-router/core-v2",
   "private": true,
-  "version": "0.1.0-experimental.0",
+  "version": "0.1.1-experimental.0",
   "description": "Routeless, component-owned scene transitions and gesture recognition for Vue 3.",
   "type": "module",
   "license": "MIT",
