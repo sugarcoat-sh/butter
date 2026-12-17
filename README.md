@@ -30,7 +30,6 @@ Start with the [package README](packages/core/README.md), then the
 | [`demo`](demo)                     | Playground: tune a transition on a simulated phone |
 | [`docs`](docs)                     | Architecture notes                                 |
 | [`skills/vitrine`](skills/vitrine) | Agent skill for building with the library          |
-| [`external/bugs`](external/bugs)   | Standalone browser bug reproductions               |
 
 The repository is an npm workspace; one install at the root covers everything.
 
