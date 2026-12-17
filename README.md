@@ -60,8 +60,24 @@ change applies live, even to a transition you are halfway through. You can:
 
 ## Publishing
 
-```sh
-npm publish -w @patisserie/vitrine
-```
+CI (`.github/workflows/ci.yml`) publishes to npm; nothing is published by hand.
+The npm jobs are commented out until the package exists on npm; until then CI
+only deploys the playground to GitHub Pages on every push to `main`.
 
-`prepublishOnly` typechecks, tests, and builds the package first.
+- **Every commit on `main`** is published as a development build, such as
+  `0.1.2-development.20261217121949`, on the `development` dist-tag:
+  `npm install @patisserie/vitrine@development`.
+- **A release** is a tag matching the package version, on a commit on `main`:
+
+  ```sh
+  npm version 0.2.0 -w @patisserie/vitrine   # bump packages/core/package.json
+  git commit -am "Release 0.2.0"
+  git tag v0.2.0
+  git push origin main v0.2.0
+  ```
+
+  It is published on the `latest` dist-tag. A tag that doesn't match the
+  package version, or isn't on `main`, fails the run.
+
+Both only publish after formatting, typechecks, unit tests, builds, and the
+real-browser feel tests pass.

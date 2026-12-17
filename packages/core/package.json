@@ -6,7 +6,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://git.harvmaster.com/Harvmaster/Native-Router-Vue.git",
+    "url": "git+https://github.com/sugarcoat-sh/vitrine.git",
     "directory": "packages/core"
   },
   "keywords": [
