@@ -124,6 +124,7 @@ const Plain = defineComponent({
 const params = new URLSearchParams(location.search);
 const initial = params.get("view") === "plain" ? Plain : Home;
 const scene = createOriginScene({
+  debug: params.get("debug") === "true",
   initial: originView(initial, undefined, { key: "root" }),
 });
 window.scene = scene;

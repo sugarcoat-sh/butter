@@ -304,16 +304,17 @@ for (const [name, result] of [
 }
 
 // 4. Continuity warning.
-for (const [name, expectWarning] of [
-  ["matched", false],
-  ["mismatched", true],
+for (const [name, debug, expectWarning] of [
+  ["matched", true, false],
+  ["mismatched", true, true],
+  ["mismatched", false, false],
 ]) {
-  const t = await open("?view=plain");
+  const t = await open(`?view=plain&debug=${debug}`);
   await t.page.evaluate((n) => window.begin(n), name);
   await t.page.waitForTimeout(100);
   const warned = (await log(t.page)).some((l) => l.includes("moved node"));
   check(
-    `continuity warning for a ${name} open/close pair: ${expectWarning ? "warns" : "silent"}`,
+    `continuity warning for a ${name} open/close pair (debug=${debug}): ${expectWarning ? "warns" : "silent"}`,
     warned === expectWarning,
     (await log(t.page)).join(" | "),
   );

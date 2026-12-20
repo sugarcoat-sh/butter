@@ -19,7 +19,6 @@ import {
 } from "../choreography";
 import type { OriginAction, OriginView } from "../navigation";
 import {
-  DEV,
   warn,
   clamp,
   clamp01,
@@ -43,6 +42,7 @@ import type {
   OriginOperationHandle,
   OriginScene,
   OriginSceneNode,
+  OriginTransitionTiming,
 } from "./types";
 
 // Compositing ---------------------------------------------------------------
@@ -195,7 +195,7 @@ export const stepSpring = (
 export const runSpring = (
   from: SpringState,
   target: number,
-  onFrame: (position: number, velocity: number) => boolean,
+  onFrame: (position: number, velocity: number, intervalMs: number) => boolean,
   spring: OriginSpring = {},
 ): Promise<void> =>
   new Promise<void>((resolve) => {
@@ -210,19 +210,20 @@ export const runSpring = (
     let previous = performance.now();
 
     const frame = (time: number) => {
-      const next = stepSpring(state, target, time - previous, spring);
+      const intervalMs = time - previous;
+      const next = stepSpring(state, target, intervalMs, spring);
       previous = time;
       state = next;
       const alive = next.done
-        ? onFrame(target, 0)
-        : onFrame(next.position, next.velocity);
+        ? onFrame(target, 0, intervalMs)
+        : onFrame(next.position, next.velocity, intervalMs);
       if (!alive || next.done) resolve();
       else window.requestAnimationFrame(frame);
     };
     window.requestAnimationFrame(frame);
   });
 
-// Continuity check (development only) ---------------------------------------
+// Scene diagnostics ---------------------------------------------------------
 
 /** A host's rendered transform as a 4×4 matrix, plus its opacity. */
 interface Pose {
@@ -230,7 +231,18 @@ interface Pose {
   readonly opacity: number;
 }
 
-const warnedChoreographies = new WeakSet<object>();
+class SceneDiagnostics {
+  readonly warned = new WeakSet<object>();
+  readonly timings = new WeakMap<
+    MutableOriginOperation,
+    {
+      start: number;
+      preparationMs: number;
+      springFrames: number;
+      maxFrameMs: number;
+    }
+  >();
+}
 
 /** Read a visible host's rendered pose; `null` if hidden or unreadable. */
 const poseOf = (host: HTMLElement): Pose | null => {
@@ -319,6 +331,8 @@ class OperationHandle implements OriginOperationHandle {
 class Scene implements OriginScene {
   /** @internal */
   readonly graph: SceneGraph;
+  readonly lastTransition = shallowRef<OriginTransitionTiming | null>(null);
+  private readonly debug?: SceneDiagnostics;
   readonly nodes: ComputedRef<readonly OriginSceneNode[]>;
   readonly operations: ComputedRef<readonly OriginOperation[]>;
   readonly roots: SceneGraph["roots"];
@@ -355,6 +369,7 @@ class Scene implements OriginScene {
   constructor(options: CreateOriginSceneOptions) {
     // Never proxy the scene: its methods rely on raw internal state.
     markRaw(this);
+    if (options.debug) this.debug = new SceneDiagnostics();
     this.graph = new SceneGraph(
       Array.isArray(options.initial) ? options.initial : [options.initial],
     );
@@ -380,10 +395,15 @@ class Scene implements OriginScene {
     originKey: string,
     action: OriginAction,
   ): Promise<OriginOperationHandle> {
+    const start = this.debug ? performance.now() : 0;
     if (this.container) this.refreshViewport();
     // Only a scene at rest has a pose the new operation must continue from.
     const poses =
-      DEV && this.operations.value.length === 0 ? this.capturePoses() : null;
+      this.debug &&
+      !this.debug.warned.has(action.choreography) &&
+      this.operations.value.length === 0
+        ? this.capturePoses()
+        : null;
     // Choreographies that never read host rects opt out of measuring, which
     // would otherwise force the new target's style and layout in script.
     const measures = action.choreography.measure !== false;
@@ -400,6 +420,12 @@ class Scene implements OriginScene {
     if (measures) operation.targetRect = this.measure(targetKey);
     operation.phase = "interactive";
     if (poses) this.warnOnJump(poses, operation);
+    this.debug?.timings.set(operation, {
+      start,
+      preparationMs: performance.now() - start,
+      springFrames: 0,
+      maxFrameMs: 0,
+    });
     return new OperationHandle(this, operation, targetKey);
   }
 
@@ -479,6 +505,16 @@ class Scene implements OriginScene {
   /** Record an operation's final outcome and settle interrupted releases. */
   private decide(operation: MutableOriginOperation, committed: boolean) {
     this.outcomes.set(operation, committed);
+    const timing = this.debug?.timings.get(operation);
+    if (timing) {
+      const { start, ...metrics } = timing;
+      this.lastTransition.value = {
+        operationId: operation.id,
+        committed,
+        durationMs: performance.now() - start,
+        ...metrics,
+      };
+    }
     for (const resolve of this.waiters.get(operation) ?? []) resolve(committed);
     this.waiters.delete(operation);
     return committed;
@@ -533,11 +569,16 @@ class Scene implements OriginScene {
       position: operation.progress + operation.overshoot,
       velocity: operation.velocity,
     };
+    const timing = this.debug?.timings.get(operation);
     await runSpring(
       from,
       target,
-      (position, velocity) => {
+      (position, velocity, intervalMs) => {
         if (!this.graph.operation(operation.id) || !current()) return false;
+        if (timing) {
+          timing.springFrames++;
+          timing.maxFrameMs = Math.max(timing.maxFrameMs, intervalMs);
+        }
         operation.progress = clamp01(position);
         operation.overshoot = position - operation.progress;
         operation.velocity = velocity;
@@ -547,7 +588,7 @@ class Scene implements OriginScene {
     );
   }
 
-  /** Development only: each visible host's rendered transform and opacity. */
+  /** Debug only: each visible host's rendered transform and opacity. */
   private capturePoses(): Map<string, Pose> {
     const poses = new Map<string, Pose>();
     for (const [key, host] of this.hosts) {
@@ -558,7 +599,7 @@ class Scene implements OriginScene {
   }
 
   /**
-   * Development only: warn when an operation's first frame moved a node that
+   * Debug only: warn when an operation's first frame moved a node that
    * was visibly at rest, the one-frame "pop" of mismatched choreographies.
    */
   private warnOnJump(
@@ -566,12 +607,12 @@ class Scene implements OriginScene {
     operation: MutableOriginOperation,
   ) {
     const { choreography } = operation;
-    if (warnedChoreographies.has(choreography)) return;
+    if (!this.debug || this.debug.warned.has(choreography)) return;
     for (const [key, pose] of before) {
       const host = this.hosts.get(key);
       const after = host && poseOf(host);
       if (!after || posesMatch(pose, after)) continue;
-      warnedChoreographies.add(choreography);
+      this.debug.warned.add(choreography);
       warn(
         `"${choreography.name ?? "anonymous"}" moved node "${key}" on its ` +
           "first frame. At progress 0 its effects should match the pose the " +

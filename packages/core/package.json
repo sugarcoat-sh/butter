@@ -38,7 +38,7 @@
     "build": "vite build && vue-tsc -p tsconfig.build.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:feel": "NODE_ENV=development vite build --mode development --config tests/browser/app/vite.config.mjs && node tests/browser/run.mjs",
+    "test:feel": "vite build --config tests/browser/app/vite.config.mjs && node tests/browser/run.mjs",
     "bench": "vitest bench --run --config bench/vitest.config.ts",
     "typecheck": "vue-tsc -p tsconfig.json --noEmit",
     "prepublishOnly": "npm run typecheck && npm test && npm run build"

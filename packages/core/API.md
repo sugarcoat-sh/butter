@@ -289,8 +289,9 @@ raw so Vue does not proxy them inside reactive scene structures.
 | `key`  | `string` | Recipe identity and generated node-key prefix |
 | `name` | `string` | Human-readable diagnostic label               |
 
-When no key is supplied, one is generated from the component/name and a
-sequence number.
+The recipe key defaults to the supplied name, the component name, or `"view"`.
+Supply a key to distinguish recipes with the same name. Each scene adds its
+own sequence number when mounting a node, so repeated mounts remain distinct.
 
 ### `createOriginScene(options)`
 
@@ -304,6 +305,10 @@ const scene = createOriginScene({
 
 `options.initial` accepts one `OriginView` or an array of independent root
 views. Scenes do not share nodes, history, operation IDs, or measurements.
+
+Set `debug: true` to enable [transition timings](#transition-timings) and
+[continuity warnings](#continuity-between-choreographies) for this scene.
+It defaults to `false` in every build.
 
 ## Actions and history
 
@@ -817,11 +822,12 @@ origin.
 
 ### `OriginScene` fields
 
-| Field        | Type                                      | Description                           |
-| ------------ | ----------------------------------------- | ------------------------------------- |
-| `nodes`      | `ComputedRef<readonly OriginSceneNode[]>` | Currently mounted Vue component nodes |
-| `operations` | `ComputedRef<readonly OriginOperation[]>` | Live operation edges                  |
-| `roots`      | `ShallowRef<readonly string[]>`           | Visible operation-graph roots         |
+| Field            | Type                                                       | Description                                      |
+| ---------------- | ---------------------------------------------------------- | ------------------------------------------------ |
+| `nodes`          | `ComputedRef<readonly OriginSceneNode[]>`                  | Currently mounted Vue component nodes            |
+| `operations`     | `ComputedRef<readonly OriginOperation[]>`                  | Live operation edges                             |
+| `roots`          | `ShallowRef<readonly string[]>`                            | Visible operation-graph roots                    |
+| `lastTransition` | `Readonly<ShallowRef<OriginTransitionTiming &#124; null>>` | Most recently completed operation when debugging |
 
 These fields are suitable for inspectors and diagnostics. Do not mutate their
 contents.
@@ -1083,15 +1089,38 @@ layout or paint. Animating `filter`, `clip-path`, `box-shadow`, or
 cause of janky transitions; if you need one of them, set it once at rest
 rather than per frame.
 
+### Transition timings
+
+```ts
+const scene = createOriginScene({ initial: originView(HomeView), debug: true });
+await scene.perform(
+  scene.roots.value[0]!,
+  forward(originView(ProfileView), slideLeft),
+);
+console.log(scene.lastTransition.value);
+```
+
+The ref starts at `null` and stays there when debugging is off. Each completed
+operation replaces the previous result with its `operationId`, `committed`
+outcome, and four measurements.
+
+- `preparationMs` measures setup through Vue mounting and measurement.
+- `durationMs` includes preparation, time spent dragging or holding, and settling.
+- `springFrames` counts spring updates across releases of the operation.
+- `maxFrameMs` records the longest spring frame interval, including the wait
+  for the first update. Both spring metrics are zero for an immediate finish.
+
+Frame intervals measure animation callbacks, not GPU rendering time. Debug
+checks read computed styles and can add time to preparation.
+
 ### Continuity between choreographies
 
-In development builds the scene warns when an operation's first frame moves a
+With `debug: true`, the scene warns when an operation's first frame moves a
 node that was visibly at rest. This catches the one-frame "pop" when a close
 choreography's progress-0 effects do not match the pose the previous
 choreography left behind, typically a `persistAtRest` drawer or sheet whose
-open (at 1) and close (at 0) effects disagree. The check runs only in
-development (`process.env.NODE_ENV !== "production"`, which bundlers replace)
-and only in browsers, since it reads rendered styles.
+open (at 1) and close (at 0) effects disagree. The check reads rendered styles in the
+browser and warns once per choreography object per scene.
 
 ### Haptics
 
