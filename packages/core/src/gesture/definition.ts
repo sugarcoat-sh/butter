@@ -559,17 +559,25 @@ const fromEdge =
   (edge: OriginGestureEdge) => (distance: OriginGestureDistance) =>
     fromStage({ kind: "edge", edge, distance });
 
-const fromBuilder: OriginGestureFromBuilder = Object.freeze({
-  left: fromEdge("left"),
-  right: fromEdge("right"),
-  top: fromEdge("top"),
-  bottom: fromEdge("bottom"),
-  anywhere: () => fromStage({ kind: "anywhere" }),
-  when: (predicate: OriginGestureStartPredicate) =>
-    fromStage({ kind: "when", predicate }),
-  scrollEdge: (scroller: OriginGestureScroller, edge: OriginGestureEdge) =>
-    fromStage({ kind: "scroll-edge", scroller, edge }),
-});
+// Keep all eager builder setup behind one removable call for non-gesture imports.
+function createGestureBuilder(): OriginGestureBuilder {
+  const fromBuilder: OriginGestureFromBuilder = Object.freeze({
+    left: fromEdge("left"),
+    right: fromEdge("right"),
+    top: fromEdge("top"),
+    bottom: fromEdge("bottom"),
+    anywhere: () => fromStage({ kind: "anywhere" }),
+    when: (predicate: OriginGestureStartPredicate) =>
+      fromStage({ kind: "when", predicate }),
+    scrollEdge: (scroller: OriginGestureScroller, edge: OriginGestureEdge) =>
+      fromStage({ kind: "scroll-edge", scroller, edge }),
+  });
+
+  return Object.freeze({
+    from: fromBuilder,
+    to: toStage(Object.freeze({ kind: "anywhere" })),
+  });
+}
 
 // Start rules ---------------------------------------------------------------
 
@@ -680,7 +688,5 @@ export const velocity =
  *   .animate(dropPanel);
  * ```
  */
-export const gesture: OriginGestureBuilder = Object.freeze({
-  from: fromBuilder,
-  to: toStage(Object.freeze({ kind: "anywhere" })),
-});
+export const gesture: OriginGestureBuilder =
+  /* @__PURE__ */ createGestureBuilder();
