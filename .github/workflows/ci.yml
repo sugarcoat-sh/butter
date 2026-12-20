@@ -259,4 +259,4 @@ jobs:
         run: |
           set -euo pipefail
           npm --version # trusted publishing needs npm 11.5.1 or newer
-          npm publish pack/*.tgz --tag "$DIST_TAG" --access public --ignore-scripts
+          npm publish ./pack/*.tgz --tag "$DIST_TAG" --access public --ignore-scripts
