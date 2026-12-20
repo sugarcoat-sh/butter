@@ -286,7 +286,7 @@ const percent = (value: number) => `${(value * 100).toFixed(4)}%`;
  * source recedes slightly. These presets are examples; applications can
  * replace them with arbitrary `defineOriginChoreography()` callbacks.
  */
-export const slideLeft = defineOriginChoreography({
+export const slideLeft = /* @__PURE__ */ defineOriginChoreography({
   name: "slide-left",
   measure: false,
   effects: ({ progress }) => ({
@@ -304,7 +304,7 @@ export const slideLeft = defineOriginChoreography({
  * Back motion reveals the target underneath the source. This is merely a
  * visual routine; the `back()` action selects retained-history behavior.
  */
-export const slideRight = defineOriginChoreography({
+export const slideRight = /* @__PURE__ */ defineOriginChoreography({
   name: "slide-right",
   measure: false,
   effects: ({ progress }) => ({
@@ -323,7 +323,7 @@ export const slideRight = defineOriginChoreography({
  *
  * The default release thresholds from the scene are used.
  */
-export const fade = defineOriginChoreography({
+export const fade = /* @__PURE__ */ defineOriginChoreography({
   name: "fade",
   measure: false,
   effects: ({ progress }) => ({
