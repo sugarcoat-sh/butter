@@ -1,4 +1,4 @@
-import type { OriginEffect } from "@sugarcoat-sh/butter";
+import type { OriginEffect } from "@sugarcoat.sh/butter";
 import type { Edge, TransitionConfig } from "./config";
 
 /** A value interpolated linearly from `from` (progress 0) to `to` (progress 1). */

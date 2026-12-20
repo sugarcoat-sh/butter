@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, shallowRef } from "vue";
-import { createOriginScene } from "@sugarcoat-sh/butter";
+import { createOriginScene } from "@sugarcoat.sh/butter";
 import CodePanel from "./components/CodePanel.vue";
 import ControlsPanel from "./components/ControlsPanel.vue";
 import SceneInspector from "./components/SceneInspector.vue";
@@ -25,8 +25,8 @@ function reset() {
   <div class="app">
     <header class="app-header">
       <h1>Butter <span>Playground</span></h1>
-      <a href="https://www.npmjs.com/package/@sugarcoat-sh/butter"
-        >@sugarcoat-sh/butter</a
+      <a href="https://www.npmjs.com/package/@sugarcoat.sh/butter"
+        >@sugarcoat.sh/butter</a
       >
     </header>
     <aside class="app-controls">

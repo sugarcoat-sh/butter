@@ -1,6 +1,6 @@
 ---
 name: butter
-description: Build, integrate, migrate, extend, or debug Vue 3 applications using the routeless @sugarcoat-sh/butter scene, history, gesture-builder, and choreography APIs. Use for new or existing apps that need component-owned navigation, retained Vue instances, forward/back/replace flows, custom interactive transitions, nested scenes or carousels, connected partial drawers, sheets, dialogs, or native-app-like gesture ownership without Vue Router.
+description: Build, integrate, migrate, extend, or debug Vue 3 applications using the routeless @sugarcoat.sh/butter scene, history, gesture-builder, and choreography APIs. Use for new or existing apps that need component-owned navigation, retained Vue instances, forward/back/replace flows, custom interactive transitions, nested scenes or carousels, connected partial drawers, sheets, dialogs, or native-app-like gesture ownership without Vue Router.
 ---
 
 # Build with Butter
@@ -35,10 +35,10 @@ surface or nested feature.
 Require Vue 3.5 or newer:
 
 ```bash
-npm install @sugarcoat-sh/butter
+npm install @sugarcoat.sh/butter
 ```
 
-Import `@sugarcoat-sh/butter/style.css` exactly once. Create an
+Import `@sugarcoat.sh/butter/style.css` exactly once. Create an
 `OriginScene` from an `originView()` recipe and render one `OriginScene`
 component at the owning boundary.
 

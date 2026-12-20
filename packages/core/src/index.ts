@@ -101,5 +101,5 @@ export const OriginScene = OriginSceneComponent;
 export type OriginScene = OriginSceneModel;
 
 // Makes the library build emit dist/style.css. Applications should import the
-// explicit `@sugarcoat-sh/butter/style.css` export as shown in the README.
+// explicit `@sugarcoat.sh/butter/style.css` export as shown in the README.
 import "./style.css";

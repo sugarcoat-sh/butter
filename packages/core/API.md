@@ -1,6 +1,6 @@
 # Butter API reference
 
-`@sugarcoat-sh/butter` is a routeless Vue scene compositor. A mounted
+`@sugarcoat.sh/butter` is a routeless Vue scene compositor. A mounted
 component can create another component, animate both through a local operation
 frame, and retain either side when the operation resolves.
 
@@ -128,13 +128,13 @@ horizontal gesture.
 Import the required compositor stylesheet once:
 
 ```ts
-import "@sugarcoat-sh/butter/style.css";
+import "@sugarcoat.sh/butter/style.css";
 ```
 
 Create a scene:
 
 ```ts
-import { createOriginScene, originView } from "@sugarcoat-sh/butter";
+import { createOriginScene, originView } from "@sugarcoat.sh/butter";
 import HomeView from "./HomeView.vue";
 
 export const scene = createOriginScene({
@@ -149,7 +149,7 @@ Render it:
 
 ```vue
 <script setup lang="ts">
-import { OriginScene } from "@sugarcoat-sh/butter";
+import { OriginScene } from "@sugarcoat.sh/butter";
 import { scene } from "./scene";
 </script>
 
@@ -1063,7 +1063,7 @@ scroll container, so a list scrolling inside a horizontal gesture host would
 otherwise let the browser take horizontal drags and cancel the gesture. Each
 host publishes its value as the inherited `--nvo-touch-action` custom property,
 and the package stylesheet applies it to descendants, so nested lists keep
-`pan-y` too. This requires `@sugarcoat-sh/butter/style.css`.
+`pan-y` too. This requires `@sugarcoat.sh/butter/style.css`.
 
 ### Ignored elements
 

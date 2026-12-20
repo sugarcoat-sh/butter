@@ -1,7 +1,7 @@
 import type {
   OriginGestureDirection,
   OriginPlacement,
-} from "@sugarcoat-sh/butter";
+} from "@sugarcoat.sh/butter";
 import type { TransitionConfig } from "./config";
 
 const opposite = {

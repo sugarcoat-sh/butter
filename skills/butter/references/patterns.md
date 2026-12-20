@@ -14,17 +14,17 @@
 ## Install and bootstrap
 
 ```bash
-npm install @sugarcoat-sh/butter
+npm install @sugarcoat.sh/butter
 ```
 
-The package name is `@sugarcoat-sh/butter`. It has one peer
+The package name is `@sugarcoat.sh/butter`. It has one peer
 dependency: Vue `^3.5.0`. It does not depend on Vue Router.
 
 Create the scene:
 
 ```ts
 // src/scene.ts
-import { createOriginScene, originView } from "@sugarcoat-sh/butter";
+import { createOriginScene, originView } from "@sugarcoat.sh/butter";
 import HomeView from "./views/HomeView.vue";
 
 export const scene = createOriginScene({
@@ -40,8 +40,8 @@ Render it:
 
 ```vue
 <script setup lang="ts">
-import { OriginScene } from "@sugarcoat-sh/butter";
-import "@sugarcoat-sh/butter/style.css";
+import { OriginScene } from "@sugarcoat.sh/butter";
+import "@sugarcoat.sh/butter/style.css";
 import { scene } from "./scene";
 </script>
 
@@ -178,7 +178,7 @@ import {
   slideLeft,
   slideRight,
   useOrigin,
-} from "@sugarcoat-sh/butter";
+} from "@sugarcoat.sh/butter";
 import DetailsView from "./DetailsView.vue";
 
 const origin = useOrigin();
@@ -261,7 +261,7 @@ Use `OriginGesture` when only one definition owns the host:
 Effects are recomputed often. Keep them pure:
 
 ```ts
-import { defineOriginChoreography } from "@sugarcoat-sh/butter";
+import { defineOriginChoreography } from "@sugarcoat.sh/butter";
 
 const percent = (value: number) => `${value * 100}%`;
 

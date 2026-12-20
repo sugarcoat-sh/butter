@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { OriginScene } from "@sugarcoat-sh/butter";
+import { OriginScene } from "@sugarcoat.sh/butter";
 import DeviceFrame from "./DeviceFrame.vue";
 import Scrubber from "./Scrubber.vue";
 

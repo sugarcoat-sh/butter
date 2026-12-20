@@ -1,10 +1,10 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import * as butter from "@sugarcoat-sh/butter";
+import * as butter from "@sugarcoat.sh/butter";
 import type {
   OriginChoreography,
   OriginGestureDefinition,
-} from "@sugarcoat-sh/butter";
+} from "@sugarcoat.sh/butter";
 import { generateCode } from "./codegen";
 import { presets } from "./config";
 import { backDirection, forwardDirection } from "./directions";
@@ -20,7 +20,7 @@ interface GeneratedModule {
 /** Compile the generated module and return its exports. */
 function compile(source: string): GeneratedModule {
   const body = source.replace(
-    /^import[\s\S]*?from "@sugarcoat-sh\/butter";/,
+    /^import[\s\S]*?from "@sugarcoat\.sh\/butter";/,
     "",
   );
   const js = ts.transpileModule(body, {

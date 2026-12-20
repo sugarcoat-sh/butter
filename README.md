@@ -15,8 +15,8 @@ import {
   gesture,
   originView,
   slideLeft,
-} from "@sugarcoat-sh/butter";
-import "@sugarcoat-sh/butter/style.css";
+} from "@sugarcoat.sh/butter";
+import "@sugarcoat.sh/butter/style.css";
 ```
 
 Start with the [package README](packages/core/README.md), then the
@@ -26,7 +26,7 @@ Start with the [package README](packages/core/README.md), then the
 
 | Path                             | What                                               |
 | -------------------------------- | -------------------------------------------------- |
-| [`packages/core`](packages/core) | The `@sugarcoat-sh/butter` library                 |
+| [`packages/core`](packages/core) | The `@sugarcoat.sh/butter` library                 |
 | [`demo`](demo)                   | Playground: tune a transition on a simulated phone |
 | [`docs`](docs)                   | Architecture notes                                 |
 | [`skills/butter`](skills/butter) | Agent skill for building with the library          |
@@ -60,17 +60,32 @@ change applies live, even to a transition you are halfway through. You can:
 
 ## Publishing
 
-CI (`.github/workflows/ci.yml`) publishes to npm; nothing is published by hand.
-The npm jobs are commented out until the package exists on npm; until then CI
-only deploys the playground to GitHub Pages on every push to `main`.
+GitHub Actions publishes the public package after formatting, typechecks,
+unit tests, builds, and browser tests pass.
 
-- **Every commit on `main`** is published as a development build, such as
-  `0.1.2-development.20261217121949`, on the `development` dist-tag:
-  `npm install @sugarcoat-sh/butter@development`.
+### One-time setup
+
+1. In GitHub repository settings, create the `npm` environment. Restrict
+   deployments to the `main` branch and release tags matching `v*.*.*`.
+2. Before merging the workflow, create a short-lived [granular npm token](https://docs.npmjs.com/creating-and-viewing-access-tokens/)
+   with **Bypass 2FA** and **Read and write (publish and stage)** for the
+   `@sugarcoat.sh` scope only. Store it as the `NPM_BOOTSTRAP_TOKEN` secret
+   in that GitHub environment. The first push to `main` creates the package.
+3. In the new package's npm settings, add a [trusted publisher](https://docs.npmjs.com/trusted-publishers/)
+   for GitHub Actions. Enter owner `sugarcoat-sh`, repository `butter`,
+   workflow filename `ci.yml`, and environment `npm`. Allow `npm publish`.
+4. Delete the GitHub secret and revoke the token on npm. Push another
+   commit to `main` within two days to validate the trusted publisher.
+
+### Release channels
+
+- **Each untagged push to `main`** is published as a development build, such as
+  `0.1.1-development.20261217121949`, on the `development` dist-tag:
+  `npm install @sugarcoat.sh/butter@development`.
 - **A release** is a tag matching the package version, on a commit on `main`:
 
   ```sh
-  npm version 0.2.0 -w @sugarcoat-sh/butter   # bump packages/core/package.json
+  npm version 0.2.0 -w @sugarcoat.sh/butter --no-git-tag-version
   git commit -am "Release 0.2.0"
   git tag v0.2.0
   git push origin main v0.2.0
@@ -78,6 +93,3 @@ only deploys the playground to GitHub Pages on every push to `main`.
 
   It is published on the `latest` dist-tag. A tag that doesn't match the
   package version, or isn't on `main`, fails the run.
-
-Both only publish after formatting, typechecks, unit tests, builds, and the
-real-browser feel tests pass.

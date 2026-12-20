@@ -1,5 +1,5 @@
 {
-  "name": "@sugarcoat-sh/butter",
+  "name": "@sugarcoat.sh/butter",
   "version": "0.1.1-experimental.0",
   "description": "Routeless, component-owned scene transitions and gesture recognition for Vue 3.",
   "type": "module",
