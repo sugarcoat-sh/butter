@@ -56,10 +56,3 @@ export function warn(message: string, error?: unknown): void {
   if (typeof console !== "undefined")
     console.warn(`[butter] ${message}`, ...(error ? [error] : []));
 }
-
-// Bundlers replace `process.env.NODE_ENV` in dependencies at build time, the
-// same convention Vue and Vue Router use for their development-only checks.
-declare const process: { env: { NODE_ENV?: string } };
-
-/** Whether development-only checks and warnings are enabled. */
-export const DEV: boolean = process.env.NODE_ENV !== "production";

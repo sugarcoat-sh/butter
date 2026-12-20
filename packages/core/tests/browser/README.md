@@ -1,6 +1,6 @@
 # Real-browser feel tests
 
-This folder drives a development build in Chromium with emulated touch input,
+This folder drives a production build with scene debugging enabled in Chromium with emulated touch input,
 which happy-dom cannot model: implicit touch pointer capture, native
 scrolling, `pointercancel`, frame timing, and rendered styles. It checks:
 
@@ -11,7 +11,7 @@ scrolling, `pointercancel`, frame timing, and rendered styles. It checks:
   20ms) for a horizontal swipe and a scroll-edge dismiss;
 - **behaviour**: swipes over nested scrollers, native scrolling beside
   gestures, scroll-edge dismissal, `onCommit` inside `pointerup`, and the
-  development continuity warning.
+  opt-in continuity warning.
 
 From `packages/core`:
 

@@ -48,8 +48,6 @@ export interface OriginViewOptions {
   name?: string;
 }
 
-let viewSequence = 0;
-
 function componentName(component: Component): string | undefined {
   return typeof component === "object" && "name" in component
     ? String(component.name)
@@ -85,7 +83,7 @@ export function originView<T extends Component = Component>(
   return markRaw({
     component: markRaw(component),
     props,
-    key: options.key ?? `${name ?? "view"}-${++viewSequence}`,
+    key: options.key ?? name ?? "view",
     name,
   });
 }

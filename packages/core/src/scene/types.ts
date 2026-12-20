@@ -143,6 +143,20 @@ export interface OriginOperationHandle {
   cancel(options?: Pick<OriginFinishOptions, "animate">): Promise<void>;
 }
 
+/** Most recently completed operation in a scene with debugging enabled. */
+export interface OriginTransitionTiming {
+  readonly operationId: number;
+  readonly committed: boolean;
+  /** Time from begin through target mounting and measurement. */
+  readonly preparationMs: number;
+  /** Elapsed time including user interaction and all spring releases. */
+  readonly durationMs: number;
+  /** Spring updates applied, excluding interactive pointer updates. */
+  readonly springFrames: number;
+  /** Longest spring frame interval, including the wait for the first frame. */
+  readonly maxFrameMs: number;
+}
+
 /** Options used to create an independent origin scene. */
 export interface CreateOriginSceneOptions {
   /**
@@ -150,6 +164,8 @@ export interface CreateOriginSceneOptions {
    * flat scene. Most applications begin with one root.
    */
   initial: OriginView | readonly OriginView[];
+  /** Enable continuity warnings and transition timings for this scene only. */
+  debug?: boolean;
 }
 
 /**
@@ -158,6 +174,8 @@ export interface CreateOriginSceneOptions {
  * Multiple scenes may coexist and do not share nodes, history, or operations.
  */
 export interface OriginScene {
+  /** Null until an operation completes, or always null when debug is off. */
+  readonly lastTransition: Readonly<ShallowRef<OriginTransitionTiming | null>>;
   /** Reactive snapshot of every currently mounted node. */
   readonly nodes: ComputedRef<readonly OriginSceneNode[]>;
   /** Reactive snapshot of every live animation/gesture operation. */

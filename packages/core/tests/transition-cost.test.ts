@@ -243,3 +243,86 @@ describe("inert hosts", () => {
     expect(source.hasAttribute("inert")).toBe(false);
   });
 });
+
+describe("scene diagnostics", () => {
+  it("isolates warnings and skips pose reads unless debug is enabled", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const style = vi.spyOn(globalThis, "getComputedStyle");
+    let opacity = "1";
+    style.mockImplementation(
+      () =>
+        ({
+          opacity,
+          transform: "none",
+          visibility: "visible",
+        }) as CSSStyleDeclaration,
+    );
+    const action = forward(originView(view("Target")), slideLeft);
+    for (const debug of [undefined, true, true]) {
+      const scene = createOriginScene({
+        initial: originView(view("Home")),
+        debug,
+      });
+      const key = scene.roots.value[0]!;
+      scene.registerElement(key, document.createElement("div"));
+      for (let i = 0; i < 2; i++) {
+        opacity = "1";
+        const pending = scene.begin(key, action);
+        opacity = "0";
+        await (await pending).cancel({ animate: false });
+      }
+      if (!debug) {
+        expect(style).not.toHaveBeenCalled();
+        expect(scene.lastTransition.value).toBeNull();
+      }
+    }
+    expect(
+      warn.mock.calls.filter(([message]) =>
+        String(message).includes("moved node"),
+      ),
+    ).toHaveLength(2);
+  });
+
+  it("tracks preparation, interaction and spring frames per operation", async () => {
+    let now = 10;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const settle = holdFrames();
+    const scene = createOriginScene({
+      initial: originView(view("Home")),
+      debug: true,
+    });
+    const action = forward(originView(view("Target")), slideLeft);
+    const key = scene.roots.value[0]!;
+    const pending = scene.begin(key, action);
+    now = 14;
+    const handle = await pending;
+    now = 30;
+    await handle.cancel({ animate: false });
+    expect(scene.lastTransition.value).toEqual({
+      operationId: handle.id,
+      committed: false,
+      preparationMs: 4,
+      durationMs: 20,
+      springFrames: 0,
+      maxFrameMs: 0,
+    });
+
+    const second = await scene.begin(key, action);
+    const result = second.finish({ commit: true });
+    await settle();
+    await result;
+    expect(scene.lastTransition.value?.committed).toBe(true);
+    expect(scene.lastTransition.value?.springFrames).toBeGreaterThan(1);
+    expect(scene.lastTransition.value?.maxFrameMs).toBe(16);
+  });
+
+  it("generates mounted node keys independently in each scene", () => {
+    const create = () =>
+      createOriginScene({
+        initial: [originView(view("Home")), originView(view("Home"))],
+      });
+    const keys = create().roots.value;
+    expect(new Set(keys).size).toBe(2);
+    expect(create().roots.value).toEqual(keys);
+  });
+});
