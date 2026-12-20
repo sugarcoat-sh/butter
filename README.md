@@ -68,9 +68,11 @@ unit tests, builds, and browser tests pass.
 1. In GitHub repository settings, create the `npm` environment. Restrict
    deployments to the `main` branch and release tags matching `v*.*.*`.
 2. Before merging the workflow, create a short-lived [granular npm token](https://docs.npmjs.com/creating-and-viewing-access-tokens/)
-   with **Bypass 2FA** and **Read and write (publish and stage)** for the
+   with **Read and write (stage only)** for the
    `@sugarcoat.sh` scope only. Store it as the `NPM_BOOTSTRAP_TOKEN` secret
-   in that GitHub environment. The first push to `main` creates the package.
+   in that GitHub environment. The first push to `main` stages the package.
+   On npmjs.com, open **Staged Packages**, review the version and approve it
+   with 2FA. npm displays a public `0.0.0-stage` placeholder until approval.
 3. In the new package's npm settings, add a [trusted publisher](https://docs.npmjs.com/trusted-publishers/)
    for GitHub Actions. Enter owner `sugarcoat-sh`, repository `butter`,
    workflow filename `ci.yml`, and environment `npm`. Allow `npm publish`.
