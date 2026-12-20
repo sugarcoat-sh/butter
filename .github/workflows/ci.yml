@@ -259,4 +259,13 @@ jobs:
         run: |
           set -euo pipefail
           npm --version # trusted publishing needs npm 11.5.1 or newer
-          npm publish ./pack/*.tgz --tag "$DIST_TAG" --access public --ignore-scripts
+          # Surface the npm error code in the check summary without copying logs.
+          if ! npm publish ./pack/*.tgz --tag "$DIST_TAG" --access public --ignore-scripts 2>&1 | tee "$RUNNER_TEMP/publish.log"; then
+            code=$(sed -nE 's/^npm error code ([A-Z0-9_]+)$/\1/p' "$RUNNER_TEMP/publish.log" | head -1)
+            if [[ -z "$NODE_AUTH_TOKEN" ]]; then
+              echo "::error::npm publish failed (${code:-unknown}) with trusted publishing. Check the npm publisher or set NPM_BOOTSTRAP_TOKEN for the first publish."
+            else
+              echo "::error::npm publish failed (${code:-unknown}) with the bootstrap token configured. Check scope access and 2FA permissions."
+            fi
+            exit 1
+          fi
