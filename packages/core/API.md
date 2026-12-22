@@ -794,20 +794,32 @@ await origin.perform(forward(originView(SettingsView), fade));
 
 Return value:
 
-| Field             | Description                                         |
-| ----------------- | --------------------------------------------------- |
-| `nodeKey`         | Unique key of this mounted node                     |
-| `scene`           | Containing `OriginScene`                            |
-| `context`         | Reactive node-local `OriginContext`                 |
-| `view`            | Reactive shorthand for the current recipe           |
-| `previous`        | Recipe belonging to the retained previous instance  |
-| `canGoBack`       | Whether a retained previous instance exists         |
-| `begin(action)`   | Create a target and return manual operation control |
-| `perform(action)` | Create and programmatically commit a target         |
+| Field                | Description                                           |
+| -------------------- | ----------------------------------------------------- |
+| `nodeKey`            | Unique key of this mounted node                       |
+| `scene`              | Containing `OriginScene`                              |
+| `context`            | Reactive node-local `OriginContext`                   |
+| `view`               | Reactive shorthand for the current recipe             |
+| `previous`           | Recipe belonging to the retained previous instance    |
+| `canGoBack`          | Whether a retained previous instance exists           |
+| `begin(action)`      | Create a target and return manual operation control   |
+| `perform(action)`    | Create and programmatically commit a target           |
+| `tryPerform(action)` | `perform()` that ignores taps while the scene is busy |
 
 The composable throws when called outside a view mounted by `OriginScene`.
 There is no global `activeView`; the injected node containing the event is the
 origin.
+
+A page runs one operation at a time, so `perform()` rejects while an earlier
+one from the same page is still moving. Use `tryPerform()` for buttons: a
+second tap then resolves with `false` and does nothing. It is `false` only for
+the codes `origin-busy` and `target-busy`, and for a navigation that was
+cancelled; anything else, such as going back from the first page, still
+rejects.
+
+```vue
+<button @click="origin.tryPerform(back(slideRight))">Back</button>
+```
 
 ## Scene diagnostics and manual operations
 

@@ -170,7 +170,7 @@ import OrderConfirmationView from "./OrderConfirmationView.vue";
 const origin = useOrigin();
 
 function confirmOrder() {
-  return origin.perform(
+  return origin.tryPerform(
     replace(
       originView(OrderConfirmationView, { orderId: "NVO-2048" }),
       slideLeft,

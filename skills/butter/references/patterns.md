@@ -207,7 +207,7 @@ const gestures = [openDetails, goBack] as const;
     <button
       type="button"
       data-origin-gesture="ignore"
-      @click="origin.perform(forward(detailsView(), slideLeft))"
+      @click="origin.tryPerform(forward(detailsView(), slideLeft))"
     >
       Open details
     </button>

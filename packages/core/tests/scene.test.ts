@@ -16,6 +16,8 @@ import {
   OriginScene,
   originView,
   replace,
+  useOrigin,
+  type UseOrigin,
 } from "../src";
 
 const mountedApps: Array<ReturnType<typeof createApp>> = [];
@@ -588,6 +590,35 @@ describe("origin-relative scene graph", () => {
     expect(scene.nodes.value.map((node) => [node.key, node.state])).toEqual([
       [xKey, "active"],
     ]);
+  });
+
+  it("tryPerform() ignores a second tap but not a mistake", async () => {
+    let origin!: UseOrigin;
+    const Page = defineComponent({
+      setup() {
+        origin = useOrigin();
+        return () => h("div");
+      },
+    });
+    const scene = createOriginScene({ initial: originView(Page) });
+    const app = createApp({ render: () => h(OriginScene, { scene }) });
+    mountedApps.push(app);
+    app.mount(document.createElement("div"));
+
+    // Nothing to go back to: a bug in the page, so it is not swallowed.
+    await expect(origin.tryPerform(back(layeredMotion))).rejects.toMatchObject({
+      code: "no-previous-entry",
+    });
+
+    const open = () => forward(originView(component("Y")), layeredMotion);
+    const held = await origin.begin(open());
+    await expect(origin.tryPerform(open())).resolves.toBe(false);
+    await expect(origin.perform(open())).rejects.toMatchObject({
+      code: "origin-busy",
+    });
+    await held.cancel({ animate: false });
+
+    expect(scene.nodes.value).toHaveLength(1);
   });
 
   it("resolves every release of an operation with its one final outcome", async () => {

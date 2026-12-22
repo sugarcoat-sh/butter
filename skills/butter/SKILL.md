@@ -57,7 +57,8 @@ that owns the interaction:
   on future Back.
 - Pass `{ placement: "above" | "under" }` to those helpers only for stacking;
   it does not imply direction.
-- Use `origin.perform(action)` for buttons and commands.
+- Use `origin.tryPerform(action)` for buttons: it ignores taps while the page is
+  still busy. `origin.perform(action)` rejects them, for code that must know.
 - Use an intent without choreography in `.navigate()`, then attach visual
   behavior with `.animate()`.
 

@@ -24,6 +24,15 @@ export interface OriginNodeScope {
   readonly nodeKey: string;
 }
 
+const falseIfBusy = (error: unknown): false => {
+  if (
+    error instanceof OriginSceneError &&
+    (error.code === "origin-busy" || error.code === "target-busy")
+  )
+    return false;
+  throw error;
+};
+
 /** Node-scoped controls returned by {@link useOrigin}. */
 export interface UseOrigin {
   /** Key of the mounted node containing the calling component. */
@@ -42,6 +51,12 @@ export interface UseOrigin {
   begin(action: OriginAction): Promise<OriginOperationHandle>;
   /** Programmatically create and commit a target from this component. */
   perform(action: OriginAction): Promise<boolean>;
+  /**
+   * {@link perform} for taps: resolves with `false` when the scene is still
+   * busy with an earlier operation (`origin-busy` or `target-busy`), so a
+   * second tap does nothing. Every other error still rejects.
+   */
+  tryPerform(action: OriginAction): Promise<boolean>;
 }
 
 /**
@@ -70,7 +85,7 @@ export const originNodeScopeKey: InjectionKey<OriginNodeScope> =
  * const origin = useOrigin();
  *
  * function openProfile() {
- *   return origin.perform(
+ *   return origin.tryPerform(
  *     forward(originView(ProfileView), slideLeft),
  *   );
  * }
@@ -96,5 +111,6 @@ export function useOrigin(): UseOrigin {
     canGoBack: computed(() => context.value.canGoBack),
     begin: (action) => scene.begin(nodeKey, action),
     perform: (action) => scene.perform(nodeKey, action),
+    tryPerform: (action) => scene.perform(nodeKey, action).catch(falseIfBusy),
   };
 }
