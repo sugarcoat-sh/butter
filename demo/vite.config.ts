@@ -4,13 +4,23 @@ import { defineConfig } from "vite";
 
 const source = (path: string) =>
   fileURLToPath(new URL(`../packages/core/src/${path}`, import.meta.url));
+const page = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-// Public hostname of the hosted playground (see docker-compose.yml).
-const allowedHosts = ["v2.demo.native-router.harvmaster.com"];
+// Public hostname of the hosted site (see docker-compose.yml).
+const allowedHosts = ["butter.harvmaster.com"];
 
 export default defineConfig({
   base: "./",
   plugins: [vue()],
+  build: {
+    // The landing site at the root, the playground under /playground/.
+    rolldownOptions: {
+      input: {
+        site: page("index.html"),
+        playground: page("playground/index.html"),
+      },
+    },
+  },
   resolve: {
     // Develop against the library source so edits hot-reload in the playground.
     alias: [

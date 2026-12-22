@@ -1,0 +1,624 @@
+/* ---------------------------------------------------------------------------
+ * "Crumb" — the bakery app that runs inside every phone on the page.
+ * A fixed light palette and the platform font, like a real native app.
+ * ------------------------------------------------------------------------- */
+
+.app,
+.pattern-root,
+.zoom-detail {
+  --app-bg: #fbf8f3;
+  --app-card: #ffffff;
+  --app-text: #1c1712;
+  --app-muted: #8b8176;
+  --app-line: #eee7dd;
+  --app-accent: #e8a21c;
+  --app-accent-ink: #5a3a00;
+}
+
+.app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-top: var(--safe-top, 0px);
+  padding-bottom: calc(var(--safe-bottom, 0px) + 12px);
+  background: var(--app-bg);
+  color: var(--app-text);
+  color-scheme: light;
+  font-family:
+    -apple-system, "SF Pro Text", system-ui, "Geist Variable", "Segoe UI",
+    sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  scrollbar-width: none;
+  /* A static edge shadow, painted once; only the transform animates. */
+  box-shadow: -12px 0 32px rgb(0 0 0 / 0.14);
+}
+
+.app::-webkit-scrollbar {
+  display: none;
+}
+
+/* The screen scrolls; its sections must keep their natural height. */
+.app > * {
+  flex-shrink: 0;
+}
+
+.app button {
+  font: inherit;
+  letter-spacing: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Large title header ------------------------------------------------------- */
+
+.app-title {
+  padding: 10px 20px 6px;
+}
+
+.app-title small {
+  display: block;
+  color: var(--app-muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.app-title h1 {
+  font-size: 34px;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+.app-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  margin: 8px 16px 4px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: #f0ebe3;
+  color: var(--app-muted);
+}
+
+/* Section label ------------------------------------------------------------ */
+
+.app-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 18px 20px 8px;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.app-label span {
+  color: var(--app-accent);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* Photo stand-in: a warm gradient "plate" and the pastry itself ------------ */
+
+.photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      120% 90% at 30% 15%,
+      hsl(var(--hue) 100% 92%) 0%,
+      transparent 55%
+    ),
+    radial-gradient(
+      80% 80% at 80% 100%,
+      hsl(calc(var(--hue) + 20) 85% 62%) 0%,
+      transparent 70%
+    ),
+    linear-gradient(
+      160deg,
+      hsl(var(--hue) 90% 80%),
+      hsl(calc(var(--hue) + 12) 75% 60%)
+    );
+}
+
+.photo::after {
+  /* The plate the pastry sits on. */
+  content: "";
+  position: absolute;
+  bottom: 12%;
+  width: 62%;
+  height: 16%;
+  border-radius: 50%;
+  background: radial-gradient(rgb(0 0 0 / 0.22), transparent 70%);
+}
+
+.photo-emoji {
+  position: relative;
+  z-index: 1;
+  line-height: 1;
+  filter: drop-shadow(0 10px 14px rgb(60 20 0 / 0.3));
+}
+
+/* Featured card ------------------------------------------------------------ */
+
+.feature {
+  display: block;
+  position: relative;
+  width: calc(100% - 32px);
+  margin: 6px 16px 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 22px;
+  background: var(--app-card);
+  text-align: left;
+  box-shadow: 0 10px 30px -14px rgb(80 40 0 / 0.35);
+  cursor: pointer;
+}
+
+.feature .photo {
+  height: 178px;
+}
+
+.feature .photo-emoji {
+  font-size: 92px;
+}
+
+.feature-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px 14px;
+}
+
+.feature-meta strong {
+  display: block;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+
+.feature-meta small {
+  color: var(--app-muted);
+}
+
+.feature-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.85);
+  color: var(--app-accent-ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  backdrop-filter: blur(6px);
+}
+
+/* Chips row (scrolls horizontally, so it opts out of horizontal gestures) -- */
+
+.chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 16px;
+  scrollbar-width: none;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  flex: none;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 99px;
+  background: #f0ebe3;
+  color: var(--app-text);
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.chip.is-on {
+  background: var(--app-text);
+  color: #fff;
+}
+
+/* Rows --------------------------------------------------------------------- */
+
+.rows {
+  margin: 0 16px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--app-card);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row + .row {
+  box-shadow: inset 0 1px 0 var(--app-line);
+}
+
+.row:active {
+  background: #f6f1ea;
+}
+
+.row .photo {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+}
+
+.row .photo::after {
+  display: none;
+}
+
+.row .photo-emoji {
+  font-size: 26px;
+  filter: drop-shadow(0 3px 4px rgb(60 20 0 / 0.25));
+}
+
+.row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row-text strong {
+  font-weight: 600;
+}
+
+.row-text small {
+  overflow: hidden;
+  color: var(--app-muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-price {
+  color: var(--app-muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.row-chevron {
+  color: #cfc6ba;
+  font-size: 20px;
+}
+
+/* Detail ------------------------------------------------------------------- */
+
+.app--detail {
+  padding-top: 0;
+  background: var(--app-card);
+}
+
+.detail-photo {
+  flex: none;
+  height: 330px;
+}
+
+.detail-photo .photo-emoji {
+  margin-top: 30px;
+  font-size: 150px;
+}
+
+.detail-bar {
+  position: absolute;
+  top: calc(var(--safe-top, 0px) - 2px);
+  right: 14px;
+  left: 14px;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+}
+
+.glass-btn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.7);
+  color: var(--app-text);
+  font-size: 20px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+}
+
+.detail-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: -26px;
+  padding: 22px 20px 8px;
+  border-radius: 26px 26px 0 0;
+  background: var(--app-card);
+}
+
+.detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detail-head h2 {
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+.detail-head small {
+  color: var(--app-muted);
+}
+
+.detail-price {
+  padding-top: 4px;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-story {
+  color: #5c544a;
+}
+
+.detail-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 99px;
+  background: #f3eee7;
+}
+
+.stepper button {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stepper output {
+  min-width: 22px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.cta {
+  flex: 1;
+  height: 44px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--app-text);
+  color: #fff;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.cta--accent {
+  background: var(--app-accent);
+  color: #fff;
+}
+
+.related {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 2px 20px 6px;
+  scrollbar-width: none;
+}
+
+.related::-webkit-scrollbar {
+  display: none;
+}
+
+.related button {
+  flex: none;
+  width: 110px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 16px;
+  background: #f6f1ea;
+  text-align: left;
+  cursor: pointer;
+}
+
+.related .photo {
+  height: 84px;
+}
+
+.related .photo-emoji {
+  font-size: 40px;
+}
+
+.related span {
+  display: block;
+  padding: 6px 10px 8px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hint {
+  margin: 4px 20px 0;
+  color: var(--app-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Favourite ---------------------------------------------------------------- */
+
+.fav {
+  position: relative;
+}
+
+.fav svg {
+  fill: none;
+  stroke: currentColor;
+  transition:
+    fill 0.2s,
+    stroke 0.2s;
+}
+
+.fav.is-on svg {
+  fill: #f0426a;
+  stroke: #f0426a;
+  animation: fav-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes fav-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+}
+
+.fav-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.fav-burst i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  border-radius: 50%;
+  background: #f0426a;
+  opacity: 0;
+  animation: fav-burst 0.55s ease-out;
+}
+
+@keyframes fav-burst {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(-6px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-24px) scale(0.4);
+  }
+}
+
+/* Add to bag --------------------------------------------------------------- */
+
+.add {
+  position: relative;
+  overflow: visible;
+  transition:
+    background-color 0.3s,
+    transform 0.2s;
+}
+
+.add:active {
+  transform: scale(0.97);
+}
+
+.add.is-added {
+  background: #2f9e6a;
+  animation: add-bump 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes add-bump {
+  40% {
+    transform: scale(1.05);
+  }
+}
+
+.add-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  animation: add-label 0.3s ease-out;
+}
+
+@keyframes add-label {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.add-pop {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  font-size: 24px;
+  pointer-events: none;
+  animation: add-pop 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+@keyframes add-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.4);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -26px) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -64px) scale(0.8) rotate(-12deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fav.is-on svg,
+  .fav-burst i,
+  .add.is-added,
+  .add-label,
+  .add-pop {
+    animation: none;
+  }
+}
