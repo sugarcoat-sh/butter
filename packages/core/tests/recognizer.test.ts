@@ -20,7 +20,7 @@ import {
   originView,
   type OriginGestureDefinition,
 } from "../src";
-import { shouldCommit } from "../src/scene/graph";
+import { shouldCommit } from "../src/release";
 
 const apps: Array<ReturnType<typeof createApp>> = [];
 afterEach(() => {
@@ -332,14 +332,14 @@ describe("commitVelocity", () => {
   });
 
   it("defaults to 0.2", () => {
-    expect(shouldCommit(operation(undefined, 0.19), {})).toBe(false);
-    expect(shouldCommit(operation(undefined, 0.2), {})).toBe(true);
+    expect(shouldCommit(operation(undefined, 0.19))).toBe(false);
+    expect(shouldCommit(operation(undefined, 0.2))).toBe(true);
   });
 
   it("uses the choreography's value when supplied", () => {
-    expect(shouldCommit(operation(0.6, 0.5), {})).toBe(false);
-    expect(shouldCommit(operation(0.6, 0.6), {})).toBe(true);
-    expect(shouldCommit(operation(0.1, 0.15), {})).toBe(true);
+    expect(shouldCommit(operation(0.6, 0.5))).toBe(false);
+    expect(shouldCommit(operation(0.6, 0.6))).toBe(true);
+    expect(shouldCommit(operation(0.1, 0.15))).toBe(true);
   });
 
   it("lets a fast flick's direction veto the distance", () => {
@@ -348,15 +348,22 @@ describe("commitVelocity", () => {
       progress,
     });
     // Past the 0.25 threshold, but flicked back toward the start: cancels.
-    expect(shouldCommit(at(0.8, -0.5), {})).toBe(false);
+    expect(shouldCommit(at(0.8, -0.5))).toBe(false);
     // Barely started, but flicked forward: commits.
-    expect(shouldCommit(at(0.05, 0.5), {})).toBe(true);
+    expect(shouldCommit(at(0.05, 0.5))).toBe(true);
     // Slow releases fall back to distance, in either direction.
-    expect(shouldCommit(at(0.8, -0.1), {})).toBe(true);
-    expect(shouldCommit(at(0.2, 0.1), {})).toBe(false);
+    expect(shouldCommit(at(0.8, -0.1))).toBe(true);
+    expect(shouldCommit(at(0.2, 0.1))).toBe(false);
   });
 
-  it("still yields to an explicit decision", () => {
-    expect(shouldCommit(operation(0.1, 5), { commit: false })).toBe(false);
+  it("yields to an explicit decision", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const scene = createOriginScene({ initial: originView(Target) });
+    const handle = await scene.begin(
+      scene.roots.value[0]!,
+      forward(originView(Target), motion),
+    );
+    handle.update(0.9, 5);
+    await expect(handle.finish({ commit: false })).resolves.toBe(false);
   });
 });

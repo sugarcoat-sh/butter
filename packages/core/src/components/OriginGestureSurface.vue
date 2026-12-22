@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { OriginGestureSurfaceProps } from "../gesture/definition";
-import { useOriginGestures } from "../gesture/recognizer";
+import type { OriginGestureSurfaceProps } from "../gesture/types";
+import { useOriginGestures } from "../gesture/binding";
 
 defineOptions({ name: "OriginGestureSurface", inheritAttrs: false });
 

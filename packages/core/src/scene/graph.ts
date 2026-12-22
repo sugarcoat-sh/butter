@@ -8,7 +8,6 @@ import { clamp01, type OriginRect } from "../shared";
 import type {
   MutableOriginOperation,
   OriginContext,
-  OriginFinishOptions,
   OriginSceneNodeState,
 } from "./types";
 
@@ -60,53 +59,6 @@ export class OriginSceneError extends Error {
     super(message);
   }
 }
-
-/**
- * Progress at which a release commits when the choreography does not supply
- * its own `commitThreshold`.
- */
-export const DEFAULT_COMMIT_THRESHOLD = 0.25;
-
-/**
- * Release velocity (progress units per second) that commits a flick at any
- * progress when the choreography does not supply its own `commitVelocity`.
- */
-export const DEFAULT_COMMIT_VELOCITY = 0.2;
-
-/**
- * How much of the way still to go an operation has covered: `0` where it
- * started, `1` at full progress. It is `progress` itself unless the operation
- * took over a moving page (see `startProgress`).
- */
-export const coveredShare = (
-  progress: number,
-  startProgress: number,
-): number =>
-  progress >= 1 ? 1 : (progress - startProgress) / (1 - startProgress);
-
-/**
- * Decide a release outcome from explicit options, or from velocity and
- * progress: a flick at least `commitVelocity` fast decides by its direction,
- * forward committing and backward cancelling, regardless of distance. Slower
- * releases commit once they cover `commitThreshold` of the way to go.
- */
-export const shouldCommit = (
-  operation: Pick<
-    MutableOriginOperation,
-    "choreography" | "progress" | "startProgress" | "velocity"
-  >,
-  options: OriginFinishOptions,
-): boolean => {
-  if (options.commit !== undefined) return options.commit;
-  const { commitThreshold, commitVelocity } = operation.choreography;
-  const flick = commitVelocity ?? DEFAULT_COMMIT_VELOCITY;
-  if (operation.velocity >= flick) return true;
-  if (operation.velocity <= -flick) return false;
-  return (
-    coveredShare(operation.progress, operation.startProgress) >=
-    (commitThreshold ?? DEFAULT_COMMIT_THRESHOLD)
-  );
-};
 
 /** Where a new operation leads, and how much of the way is already done. */
 interface ResolvedTarget {

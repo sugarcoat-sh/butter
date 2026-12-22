@@ -9,6 +9,7 @@
  *
  * - `shared`             geometry and environment helpers
  * - `choreography`       visual effects, presets, and effect compositing
+ * - `release`            whether a released operation commits
  * - `navigation`         view recipes, intents, and actions (`forward`, …)
  * - `scene/graph`        the scene model and its history rules
  * - `scene/compositor`   the inline style each node's effects collapse into
@@ -16,8 +17,12 @@
  * - `scene/diagnostics`  debug-only continuity checks and timings
  * - `scene/scene`        mounting, measuring, and settling operations
  * - `scene/origin`       `useOrigin`, a component's access to its own node
- * - `gesture/definition` gesture types and the immutable builder
- * - `gesture/recognizer` pointer admission, tracking, and recognition
+ * - `gesture/geometry`   directions, lengths, and edges of a gesture host
+ * - `gesture/predicates` start and release predicates (`atScrollEdge`, …)
+ * - `gesture/builder`    the immutable `gesture` builder
+ * - `gesture/touch-action`, `gesture/tracker`, `gesture/recognizer`
+ *                        native scrolling, movement, and recognition
+ * - `gesture/binding`    `useOriginGesture`, a recognizer on an element
  * - `components/`        Vue renderers and gesture hosts
  *
  * @packageDocumentation
@@ -65,18 +70,18 @@ export {
   type UseOrigin,
 } from "./scene/origin";
 
-export type * from "./gesture/definition";
+export type * from "./gesture/types";
+export { gesture } from "./gesture/builder";
 export {
   allOf,
   anyOf,
   atScrollEdge,
-  gesture,
   nearEdge,
   progress,
   startedIn,
   velocity,
-} from "./gesture/definition";
-export { useOriginGesture } from "./gesture/recognizer";
+} from "./gesture/predicates";
+export { useOriginGesture } from "./gesture/binding";
 
 /**
  * Convenience component that binds one `useOriginGesture()` recognizer to a

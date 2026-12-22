@@ -8,6 +8,7 @@ import {
 } from "vue";
 import type { OriginEffectSet, OriginOperationIntent } from "../choreography";
 import type { OriginAction } from "../navigation";
+import { shouldCommit } from "../release";
 import {
   clamp01,
   measureRect,
@@ -17,7 +18,7 @@ import {
 } from "../shared";
 import { composeNodeStyle } from "./compositor";
 import { SceneDiagnostics } from "./diagnostics";
-import { SceneGraph, shouldCommit, type SceneNodeRecord } from "./graph";
+import { SceneGraph, type SceneNodeRecord } from "./graph";
 import { runSpring } from "./spring";
 import type {
   CreateOriginSceneOptions,
@@ -236,7 +237,7 @@ class Scene implements OriginScene {
   ): Promise<void> {
     // The outcome is fixed at release, so the target can originate another
     // operation while this one is only visually settling.
-    const commit = shouldCommit(operation, options);
+    const commit = options.commit ?? shouldCommit(operation);
     operation.intent = commit ? "commit" : "cancel";
     operation.phase = "settling";
     const release = ++settlement.releases;
