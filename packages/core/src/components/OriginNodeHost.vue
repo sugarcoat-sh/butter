@@ -7,7 +7,7 @@ import {
   watch,
   watchEffect,
 } from "vue";
-import { originNodeScopeKey } from "../scene/scene";
+import { originNodeScopeKey } from "../scene/origin";
 import type { OriginScene, OriginSceneNode } from "../scene/types";
 
 defineOptions({ name: "OriginNodeHost" });

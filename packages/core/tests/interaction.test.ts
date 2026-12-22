@@ -26,7 +26,7 @@ import {
   type OriginGestureStartContext,
 } from "../src";
 import { DirectionalTracker } from "../src/gesture/recognizer";
-import { stepSpring } from "../src/scene/scene";
+import { stepSpring } from "../src/scene/spring";
 
 const apps: Array<ReturnType<typeof createApp>> = [];
 afterEach(() => {

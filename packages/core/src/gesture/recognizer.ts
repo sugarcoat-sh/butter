@@ -12,7 +12,7 @@ import {
   DEFAULT_COMMIT_THRESHOLD,
   OriginSceneError,
 } from "../scene/graph";
-import { useOrigin, type UseOrigin } from "../scene/scene";
+import { useOrigin, type UseOrigin } from "../scene/origin";
 import type { OriginContext, OriginOperationHandle } from "../scene/types";
 import { clamp01, measureRect, warn, type OriginRect } from "../shared";
 import type {

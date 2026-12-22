@@ -296,17 +296,21 @@ component ancestry.
 
 Each module depends only on the ones listed above it.
 
-| File                    | Responsibility                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------------- |
-| `shared.ts`             | Geometry and environment helpers                                                                  |
-| `choreography.ts`       | Effect types, `defineOriginChoreography()`, presets, and `composeEffects()` style compositing     |
-| `navigation.ts`         | `originView()` recipes and `forward()`, `back()`, `replace()`, `above()`, `under()` actions       |
-| `scene/types.ts`        | Public scene types                                                                                |
-| `scene/graph.ts`        | `SceneGraph`: node and edge storage plus the begin/commit/cancel history rules (all synchronous)  |
-| `scene/scene.ts`        | `Scene` and `OperationHandle`: mounting, measuring, settling spring, compositing, and `useOrigin` |
-| `gesture/definition.ts` | Gesture types, component props, and the immutable `gesture` builder                               |
-| `gesture/recognizer.ts` | Pointer-down admission, `DirectionalTracker`, `GestureRecognizer`, and `useOriginGesture`         |
-| `components/`           | `OriginScene`, `OriginGesture`, `OriginGestureSurface`, and the internal node host                |
+| File                    | Responsibility                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `shared.ts`             | Geometry and environment helpers                                                                 |
+| `choreography.ts`       | Effect types, `defineOriginChoreography()`, presets, and `composeEffects()` style compositing    |
+| `navigation.ts`         | `originView()` recipes and `forward()`, `back()`, `replace()`, `above()`, `under()` actions      |
+| `scene/types.ts`        | Public scene types                                                                               |
+| `scene/graph.ts`        | `SceneGraph`: node and edge storage plus the begin/commit/cancel history rules (all synchronous) |
+| `scene/compositor.ts`   | Which effects reach a node, and the inline style they collapse into                              |
+| `scene/spring.ts`       | The settling spring                                                                              |
+| `scene/diagnostics.ts`  | Continuity checks and timings of scenes created with `debug`                                     |
+| `scene/scene.ts`        | `Scene` and `OperationHandle`: mounting, measuring, and settling operations                      |
+| `scene/origin.ts`       | `useOrigin()`: a component's access to the node containing it                                    |
+| `gesture/definition.ts` | Gesture types, component props, and the immutable `gesture` builder                              |
+| `gesture/recognizer.ts` | Pointer-down admission, `DirectionalTracker`, `GestureRecognizer`, and `useOriginGesture`        |
+| `components/`           | `OriginScene`, `OriginGesture`, `OriginGestureSurface`, and the internal node host               |
 
 Tests live in `tests/`, outside `src/`. `tests/property.test.ts` checks the
 scene's structural invariants after every step of random operation sequences

@@ -11,7 +11,11 @@
  * - `choreography`       visual effects, presets, and effect compositing
  * - `navigation`         view recipes, intents, and actions (`forward`, …)
  * - `scene/graph`        the scene model and its history rules
- * - `scene/scene`        timing, measuring, compositing, `useOrigin`
+ * - `scene/compositor`   the inline style each node's effects collapse into
+ * - `scene/spring`       the settling spring
+ * - `scene/diagnostics`  debug-only continuity checks and timings
+ * - `scene/scene`        mounting, measuring, and settling operations
+ * - `scene/origin`       `useOrigin`, a component's access to its own node
  * - `gesture/definition` gesture types and the immutable builder
  * - `gesture/recognizer` pointer admission, tracking, and recognition
  * - `components/`        Vue renderers and gesture hosts
@@ -52,13 +56,14 @@ export {
 } from "./navigation";
 
 export type * from "./scene/types";
-export type { OriginNodeScope, UseOrigin } from "./scene/scene";
 export { OriginSceneError, type OriginSceneErrorCode } from "./scene/graph";
+export { createOriginScene } from "./scene/scene";
 export {
-  createOriginScene,
   originNodeScopeKey,
   useOrigin,
-} from "./scene/scene";
+  type OriginNodeScope,
+  type UseOrigin,
+} from "./scene/origin";
 
 export type * from "./gesture/definition";
 export {
