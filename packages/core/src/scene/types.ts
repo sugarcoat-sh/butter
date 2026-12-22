@@ -269,4 +269,11 @@ export interface MutableOriginOperation {
 export interface OriginSceneProps {
   /** Scene instance whose flat component nodes should be rendered. */
   scene: OriginScene;
+  /**
+   * Native HTML tag rendered as the scene container, for example `"main"` for
+   * the scene that holds a page's main content.
+   *
+   * @defaultValue `"div"`
+   */
+  as?: string;
 }

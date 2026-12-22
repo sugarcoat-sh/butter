@@ -167,9 +167,14 @@ import { scene } from "./scene";
 Renders every currently mounted scene node as a stable, absolutely positioned
 sibling.
 
-| Prop    | Type          | Required | Description                            |
+| Prop    | Type          | Default  | Description                            |
 | ------- | ------------- | -------- | -------------------------------------- |
-| `scene` | `OriginScene` | yes      | Scene created by `createOriginScene()` |
+| `scene` | `OriginScene` | required | Scene created by `createOriginScene()` |
+| `as`    | `string`      | `"div"`  | HTML tag used for the scene container  |
+
+A document has one `<main>`. If the scene holds the page's main content and
+nothing around it is one already, render it with `as="main"`; a nested scene
+keeps the default.
 
 `OriginScene` is also exported as the type of a scene created by
 `createOriginScene()`, so one import serves both the component and the type.

@@ -526,6 +526,20 @@ describe("origin-relative scene graph", () => {
     expect(scene.styleForNode(pageKey).transform).toBe("none");
   });
 
+  it("renders a div, or the tag it is given", () => {
+    const scene = createOriginScene({ initial: originView(component("X")) });
+    for (const [as, tag] of [
+      [undefined, "DIV"],
+      ["main", "MAIN"],
+    ]) {
+      const root = document.createElement("div");
+      const app = createApp({ render: () => h(OriginScene, { scene, as }) });
+      mountedApps.push(app);
+      app.mount(root);
+      expect(root.querySelector(".butter-scene")!.tagName).toBe(tag);
+    }
+  });
+
   it("reports a connected push at rest as resting", async () => {
     const phases: string[] = [];
     const scene = createOriginScene({

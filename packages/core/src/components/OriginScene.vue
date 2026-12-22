@@ -5,7 +5,7 @@ import OriginNodeHost from "./OriginNodeHost.vue";
 
 defineOptions({ name: "OriginScene" });
 
-const props = defineProps<OriginSceneProps>();
+const props = withDefaults(defineProps<OriginSceneProps>(), { as: "div" });
 
 const root = ref<HTMLElement | null>(null);
 watchEffect(() => props.scene.registerContainer(root.value));
@@ -17,7 +17,8 @@ onBeforeUnmount(() => props.scene.registerContainer(null));
     All component hosts are siblings. The operation graph is intentionally not
     mirrored as DOM ancestry because promoting Y after X→Y must not remount Y.
   -->
-  <main
+  <component
+    :is="as"
     ref="root"
     class="butter-scene"
     :style="{
@@ -34,5 +35,5 @@ onBeforeUnmount(() => props.scene.registerContainer(null));
       :scene="scene"
       :node="node"
     />
-  </main>
+  </component>
 </template>
