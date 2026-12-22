@@ -116,59 +116,24 @@ export interface OriginNavigationIntent {
    * omits this because the scene resolves the retained previous instance.
    */
   readonly target?: OriginView;
-  /** Target stacking relationship while the gesture operation is visible. */
-  readonly placement?: OriginPlacement;
-  /** Retained-history mutation performed if the gesture commits. */
-  readonly history: OriginHistoryMode;
-}
-
-/** A complete request to create and animate a target view from an origin. */
-export interface OriginAction {
   /**
-   * Recipe for a newly created push or replacement target. A back action omits
-   * this because the scene resolves its already-mounted previous entry.
-   */
-  readonly target?: OriginView;
-  /** Visual relationship applied to the source, target, and shared frame. */
-  readonly choreography: OriginChoreography;
-  /**
-   * Target stacking relationship during the operation.
+   * Target stacking relationship while the operation is visible.
    *
    * @defaultValue `"above"`
    */
   readonly placement?: OriginPlacement;
   /**
-   * History mutation applied to the target recipe.
+   * Retained-history mutation performed if the operation commits.
    *
    * @defaultValue `"push"`
    */
   readonly history?: OriginHistoryMode;
 }
 
-/** Options accepted by {@link originAction}. */
-export interface OriginActionOptions {
-  /**
-   * Target stacking relationship during the operation.
-   *
-   * @defaultValue `"above"`
-   */
-  placement?: OriginPlacement;
-  /**
-   * History mutation assigned to the created target node.
-   *
-   * @defaultValue `"push"`
-   */
-  history?: OriginHistoryMode;
-}
-
-/** History options shared by the {@link above} and {@link under} helpers. */
-export interface OriginPlacementActionOptions {
-  /**
-   * History mutation assigned to the created target node.
-   *
-   * @defaultValue `"push"`
-   */
-  history?: OriginHistoryMode;
+/** A complete request to create and animate a target view from an origin. */
+export interface OriginAction extends OriginNavigationIntent {
+  /** Visual relationship applied to the source, target, and shared frame. */
+  readonly choreography: OriginChoreography;
 }
 
 /** Stacking options accepted by retained-history navigation helpers. */
@@ -188,68 +153,19 @@ export interface OriginNavigationActionOptions {
  * options?)`, producing a complete action for `begin()`/`perform()`.
  */
 
-interface HelperArguments<Options> {
-  readonly choreography?: OriginChoreography;
-  readonly options: Options;
-}
-
-function helperArguments<Options extends object>(
-  choreographyOrOptions: OriginChoreography | Options | undefined,
-  options: Options | undefined,
-): HelperArguments<Partial<Options>> {
-  return isChoreography(choreographyOrOptions)
-    ? { choreography: choreographyOrOptions, options: options ?? {} }
-    : { options: choreographyOrOptions ?? {} };
-}
-
-function navigation(
-  target: OriginView | undefined,
-  placement: OriginPlacement,
-  history: OriginHistoryMode,
-): OriginNavigationIntent {
-  return { target, placement, history };
-}
-
-/** Back navigation resolves its target at execution time, so it has none. */
-function targetlessNavigation(
-  placement: OriginPlacement,
-  history: OriginHistoryMode,
-): OriginNavigationIntent {
-  return { placement, history };
-}
-
-/** Pair a navigation intent with choreography, or return it unchanged. */
-function materialize(
-  intent: OriginNavigationIntent,
-  choreography: OriginChoreography | undefined,
+/** Shared by every helper: `defaults`, plus whatever the caller supplied. */
+function build(
+  defaults: OriginNavigationIntent,
+  choreographyOrOptions?: OriginChoreography | OriginNavigationActionOptions,
+  maybeOptions?: OriginNavigationActionOptions,
 ): OriginNavigationIntent | OriginAction {
-  if (!choreography) return intent;
-  const { placement, history } = intent;
-  return "target" in intent
-    ? { target: intent.target, choreography, placement, history }
-    : { choreography, placement, history };
-}
-
-/**
- * Create the scene mutation invoked by a click, gesture, hardware command, or
- * any other application event. `above` and `under` affect stacking only; they
- * do not imply a universal navigation direction.
- *
- * @param target - View recipe to create.
- * @param choreography - Visual routine controlling the operation.
- * @param options - Stacking and history behavior.
- * @returns An action that can be passed to `begin()`, `perform()`, or returned
- * from a gesture action factory.
- */
-export function originAction(
-  target: OriginView,
-  choreography: OriginChoreography,
-  options: OriginActionOptions = {},
-): OriginAction {
-  return materialize(
-    navigation(target, options.placement ?? "above", options.history ?? "push"),
-    choreography,
-  ) as OriginAction;
+  const complete = isChoreography(choreographyOrOptions);
+  const options = complete ? maybeOptions : choreographyOrOptions;
+  return {
+    ...defaults,
+    ...(options?.placement && { placement: options.placement }),
+    ...(complete && { choreography: choreographyOrOptions }),
+  };
 }
 
 /**
@@ -278,13 +194,10 @@ export function forward(
   choreographyOrOptions?: OriginChoreography | OriginNavigationActionOptions,
   maybeOptions?: OriginNavigationActionOptions,
 ): OriginAction | OriginNavigationIntent {
-  const { choreography, options } = helperArguments(
+  return build(
+    { target, placement: "above", history: "push" },
     choreographyOrOptions,
     maybeOptions,
-  );
-  return materialize(
-    navigation(target, options.placement ?? "above", "push"),
-    choreography,
   );
 }
 
@@ -318,13 +231,10 @@ export function replace(
   choreographyOrOptions?: OriginChoreography | OriginNavigationActionOptions,
   maybeOptions?: OriginNavigationActionOptions,
 ): OriginAction | OriginNavigationIntent {
-  const { choreography, options } = helperArguments(
+  return build(
+    { target, placement: "above", history: "replace" },
     choreographyOrOptions,
     maybeOptions,
-  );
-  return materialize(
-    navigation(target, options.placement ?? "above", "replace"),
-    choreography,
   );
 }
 
@@ -351,82 +261,9 @@ export function back(
   choreographyOrOptions?: OriginChoreography | OriginNavigationActionOptions,
   maybeOptions?: OriginNavigationActionOptions,
 ): OriginAction | OriginNavigationIntent {
-  const { choreography, options } = helperArguments(
+  return build(
+    { placement: "under", history: "back" },
     choreographyOrOptions,
     maybeOptions,
-  );
-  return materialize(
-    targetlessNavigation(options.placement ?? "under", "back"),
-    choreography,
-  );
-}
-
-/**
- * Create an intent or action whose target is stacked above its origin.
- *
- * This helper controls stacking, not movement direction. The supplied
- * choreography may move either component however the application chooses.
- * Omitting choreography produces an intent for gesture `.navigate()`.
- *
- * @param target - View recipe to create.
- * @param choreography - Visual routine controlling the operation.
- * @param options - Optional history behavior.
- */
-export function above(
-  target: OriginView,
-  options?: OriginPlacementActionOptions,
-): OriginNavigationIntent;
-export function above(
-  target: OriginView,
-  choreography: OriginChoreography,
-  options?: OriginPlacementActionOptions,
-): OriginAction;
-export function above(
-  target: OriginView,
-  choreographyOrOptions?: OriginChoreography | OriginPlacementActionOptions,
-  maybeOptions?: OriginPlacementActionOptions,
-): OriginAction | OriginNavigationIntent {
-  const { choreography, options } = helperArguments(
-    choreographyOrOptions,
-    maybeOptions,
-  );
-  return materialize(
-    navigation(target, "above", options.history ?? "push"),
-    choreography,
-  );
-}
-
-/**
- * Create an intent or action whose target is stacked underneath its origin.
- *
- * Commonly used for custom reveal effects, but it has no implicit history
- * meaning. Prefer {@link back} for retained-history navigation. Omitting
- * choreography produces an intent for gesture `.navigate()`.
- *
- * @param target - View recipe to create underneath the origin.
- * @param choreography - Visual routine controlling the operation.
- * @param options - Optional history behavior.
- */
-export function under(
-  target: OriginView,
-  options?: OriginPlacementActionOptions,
-): OriginNavigationIntent;
-export function under(
-  target: OriginView,
-  choreography: OriginChoreography,
-  options?: OriginPlacementActionOptions,
-): OriginAction;
-export function under(
-  target: OriginView,
-  choreographyOrOptions?: OriginChoreography | OriginPlacementActionOptions,
-  maybeOptions?: OriginPlacementActionOptions,
-): OriginAction | OriginNavigationIntent {
-  const { choreography, options } = helperArguments(
-    choreographyOrOptions,
-    maybeOptions,
-  );
-  return materialize(
-    navigation(target, "under", options.history ?? "push"),
-    choreography,
   );
 }

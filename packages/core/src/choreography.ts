@@ -48,8 +48,8 @@ export interface OriginEffect {
    */
   opacity?: number;
   /**
-   * Relative stacking contribution. `above()` defaults the target to +1 and
-   * `under()` defaults it to -1.
+   * Relative stacking contribution, added to the target's own: +1 when its
+   * placement is `"above"` the origin, -1 when `"under"`.
    */
   layer?: number;
   /**

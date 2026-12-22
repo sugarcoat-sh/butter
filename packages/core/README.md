@@ -302,7 +302,7 @@ Each module depends only on the ones listed above it.
 | `shared.ts`               | Geometry and environment helpers                                                                 |
 | `choreography.ts`         | Effect types, `defineOriginChoreography()`, presets, and `composeEffects()` style compositing    |
 | `release.ts`              | Whether a released operation commits                                                             |
-| `navigation.ts`           | `originView()` recipes and `forward()`, `back()`, `replace()`, `above()`, `under()` actions      |
+| `navigation.ts`           | `originView()` recipes and `forward()`, `back()`, `replace()` actions                            |
 | `scene/types.ts`          | Public scene types                                                                               |
 | `scene/graph.ts`          | `SceneGraph`: node and edge storage plus the begin/commit/cancel history rules (all synchronous) |
 | `scene/compositor.ts`     | Which effects reach a node, and the inline style they collapse into                              |

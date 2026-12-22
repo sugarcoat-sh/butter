@@ -50,15 +50,7 @@ export {
 } from "./choreography";
 
 export type * from "./navigation";
-export {
-  above,
-  back,
-  forward,
-  originAction,
-  originView,
-  replace,
-  under,
-} from "./navigation";
+export { back, forward, originView, replace } from "./navigation";
 
 export type * from "./scene/types";
 export { OriginSceneError, type OriginSceneErrorCode } from "./scene/graph";

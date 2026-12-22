@@ -78,7 +78,7 @@ const dropDialog = gesture.from
     return point.localX <= rail && outsideExcludedBand;
   })
   .to.down()
-  .navigate(() => above(originView(DialogView)))
+  .navigate(() => forward(originView(DialogView)))
   .animate(dropAnimation);
 ```
 
@@ -385,48 +385,21 @@ gesture builder:
 
 `OriginNavigationActionOptions.placement` defaults to `"above"`.
 
-### `originAction(target, choreography, options?)`
+### Stacking
 
-Constructs a complete low-level `OriginAction`. Prefer `forward()`, `replace()`,
-and `back()` when expressing retained navigation.
-
-```ts
-const action = originAction(profile, slideLeft, {
-  placement: "above",
-  history: "push",
-});
-```
-
-`OriginActionOptions`:
-
-| Field       | Type                 | Default   | Description                  |
-| ----------- | -------------------- | --------- | ---------------------------- |
-| `placement` | `"above" \| "under"` | `"above"` | Target stacking relationship |
-| `history`   | `OriginHistoryMode`  | `"push"`  | Target history mutation      |
-
-### `above(target, choreography?, options?)`
-
-Shorthand for `originAction()` with `placement: "above"`.
+Every helper takes `placement` in its last argument: `"above"` stacks the
+target over the origin, `"under"` beneath it. The defaults (`forward` and
+`replace` above, `back` under) suit a page that arrives on top and leaves from
+the top. Placement controls stacking only; it does not imply a direction or a
+history mode.
 
 ```ts
-const openProfile = () => above(originView(ProfileView), slideLeft);
+const reveal = () =>
+  forward(originView(BackdropView), curtain, { placement: "under" });
 ```
 
-Placement controls stacking only. It does not imply a movement direction.
-Omitting choreography returns a navigation intent for a gesture builder.
-
-### `under(target, choreography?, options?)`
-
-Shorthand for `originAction()` with `placement: "under"`.
-
-```ts
-const goBack = (context: OriginContext) =>
-  context.previous ? back(slideRight) : null;
-```
-
-`under()` does not automatically mean history back. It remains available for
-custom stacking actions; `back()` is the clearer retained-history primitive.
-Omitting choreography returns a navigation intent for a gesture builder.
+An action is a plain object, `{ target, choreography, placement, history }`, so
+code that computes one can also build it directly.
 
 ### History modes
 
@@ -934,8 +907,7 @@ A choreography, placement, history mode, and—except for back—target recipe.
 ### `OriginNavigationIntent`
 
 An animation-free target, placement, and history mutation returned by
-`forward()`, `replace()`, `back()`, `above()`, or `under()` when choreography
-is omitted. Gesture `.animate()` combines it with choreography to create the
+`forward()`, `replace()`, or `back()` when choreography is omitted. Gesture `.animate()` combines it with choreography to create the
 internal action.
 
 ### Gesture definition types
@@ -976,7 +948,8 @@ Node-local action context:
 | `layer`     | Relative stacking contribution                  |
 | `style`     | Other CSS properties with local-last precedence |
 
-`above()` adds a default target layer of `+1`; `under()` adds `-1`.
+A target placed `"above"` its origin adds a default layer of `+1`, `"under"`
+adds `-1`.
 
 ### `OriginChoreographyContext`
 

@@ -175,7 +175,7 @@ function createGestureBuilder(): OriginGestureBuilder {
  *   .from.when(({ point, bounds }) => point.localX <= bounds.width * 0.08)
  *   .to.down()
  *   .complete(anyOf(progress(50), velocity(100)))
- *   .navigate(() => above(originView(PanelView)))
+ *   .navigate(() => forward(originView(PanelView)))
  *   .animate(dropPanel);
  * ```
  */

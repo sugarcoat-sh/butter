@@ -154,14 +154,14 @@ restores the current entry. Back from the replacement skips the removed view.
 
 ### Placement
 
-`above()` and `under()` select stacking, not direction or history:
+`placement` selects stacking, not direction or history. Every helper takes it
+last:
 
 ```ts
-above(originView(DialogView), fade);
-under(originView(BackdropView), reveal);
+forward(originView(BackdropView), reveal, { placement: "under" });
 ```
 
-Prefer `forward`, `back`, and `replace` when expressing history semantics.
+`forward` and `replace` default to `"above"`, `back` to `"under"`.
 
 ## Gesture builder
 

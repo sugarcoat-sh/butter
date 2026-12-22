@@ -9,7 +9,6 @@ import {
 } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  above,
   back,
   createOriginScene,
   defineOriginChoreography,
@@ -17,7 +16,6 @@ import {
   OriginScene,
   originView,
   replace,
-  under,
 } from "../src";
 
 const mountedApps: Array<ReturnType<typeof createApp>> = [];
@@ -67,9 +65,9 @@ describe("origin-relative scene graph", () => {
     const scene = createOriginScene({ initial: x });
     const xKey = scene.nodes.value[0]!.key;
 
-    const xy = await scene.begin(xKey, above(y, layeredMotion));
+    const xy = await scene.begin(xKey, forward(y, layeredMotion));
     xy.update(0.5);
-    const yz = await scene.begin(xy.targetKey, above(z, layeredMotion));
+    const yz = await scene.begin(xy.targetKey, forward(z, layeredMotion));
     yz.update(0.25);
 
     /*
@@ -102,12 +100,18 @@ describe("origin-relative scene graph", () => {
     const xKey = scene.nodes.value[0]!.key;
     const xy = await scene.begin(
       xKey,
-      above(originView(component("Y"), undefined, { key: "y" }), layeredMotion),
+      forward(
+        originView(component("Y"), undefined, { key: "y" }),
+        layeredMotion,
+      ),
     );
     xy.update(0.8);
     const yz = await scene.begin(
       xy.targetKey,
-      above(originView(component("Z"), undefined, { key: "z" }), layeredMotion),
+      forward(
+        originView(component("Z"), undefined, { key: "z" }),
+        layeredMotion,
+      ),
     );
     yz.update(0.6);
 
@@ -171,11 +175,11 @@ describe("origin-relative scene graph", () => {
 
     const xy = await scene.begin(
       scene.nodes.value[0]!.key,
-      above(originView(Y, undefined, { key: "y" }), layeredMotion),
+      forward(originView(Y, undefined, { key: "y" }), layeredMotion),
     );
     const yz = await scene.begin(
       xy.targetKey,
-      above(originView(Z, undefined, { key: "z" }), layeredMotion),
+      forward(originView(Z, undefined, { key: "z" }), layeredMotion),
     );
     await nextTick();
     expect(yMounts).toBe(1);
@@ -298,13 +302,10 @@ describe("origin-relative scene graph", () => {
     const y = originView(component("Y"), undefined, { key: "y" });
     const scene = createOriginScene({ initial: x });
     const xKey = scene.nodes.value[0]!.key;
-    const xy = await scene.begin(xKey, above(y, layeredMotion));
+    const xy = await scene.begin(xKey, forward(y, layeredMotion));
     await xy.finish({ commit: true, animate: false });
 
-    const yx = await scene.begin(
-      xy.targetKey,
-      under(x, layeredMotion, { history: "back" }),
-    );
+    const yx = await scene.begin(xy.targetKey, back(layeredMotion));
     expect(yx.targetKey).toBe(xKey);
     await yx.cancel({ animate: false });
 
@@ -574,14 +575,11 @@ describe("origin-relative scene graph", () => {
     const y = originView(component("Y"), undefined, { key: "y" });
     const scene = createOriginScene({ initial: x });
     const xKey = scene.nodes.value[0]!.key;
-    const xy = await scene.begin(xKey, above(y, layeredMotion));
+    const xy = await scene.begin(xKey, forward(y, layeredMotion));
     xy.update(0.8, 1);
 
     const forwardSettlement = xy.finish({ commit: true });
-    const yx = await scene.begin(
-      xy.targetKey,
-      under(x, layeredMotion, { history: "back" }),
-    );
+    const yx = await scene.begin(xy.targetKey, back(layeredMotion));
     expect(yx.targetKey).toBe(xKey);
     await yx.finish({ commit: true, animate: false });
     await forwardSettlement;

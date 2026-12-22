@@ -6,7 +6,6 @@
 import { createApp, defineComponent, h, nextTick, type Component } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  above,
   back,
   createOriginScene,
   defineOriginChoreography,
@@ -20,7 +19,6 @@ import {
   replace,
   slideLeft,
   slideRight,
-  under,
   type OriginAction,
   type OriginFinishOptions,
   type OriginOperationHandle,
@@ -231,11 +229,15 @@ function randomAction(r: ReturnType<typeof rng>): OriginAction {
     case 3:
       return back(choreography, { placement });
     case 4:
-      return above(target, choreography, {
+      // Hand-written, so a back may carry a target it must ignore.
+      return {
+        target,
+        choreography,
+        placement: "above",
         history: r.pick(["push", "replace", "back"] as const),
-      });
+      };
     default:
-      return under(target, choreography);
+      return forward(target, choreography, { placement: "under" });
   }
 }
 
