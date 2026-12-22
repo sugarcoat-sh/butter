@@ -29,7 +29,7 @@ Start with the [package README](packages/core/README.md), then the
 | -------------------------------- | ----------------------------------------------------------- |
 | [`packages/core`](packages/core) | The `@sugarcoat.sh/butter` library                          |
 | [`demo`](demo)                   | Website: landing page, and the playground at `/playground/` |
-| [`docs`](docs)                   | Architecture notes                                          |
+| [`docs`](docs)                   | Documentation, published at `/docs/`                        |
 | [`skills/butter`](skills/butter) | Agent skill for building with the library                   |
 
 The repository is an npm workspace; one install at the root covers everything.
@@ -37,9 +37,10 @@ The repository is an npm workspace; one install at the root covers everything.
 ```sh
 npm install
 npm run dev          # website and playground, hot reloading the library source
+npm run dev:docs     # documentation, likewise
 npm test             # library and website tests
 npm run typecheck    # all workspaces
-npm run build        # library, then website
+npm run build        # library, then website and docs
 npm run format       # prettier
 ```
 
@@ -55,6 +56,14 @@ landing page (`index.html`, source in `demo/src/site`) is a live
 operation API until you grab it, a side-by-side with a CSS router transition,
 an annotated gesture builder, sheet, drawer, card-zoom and slide-to-pay
 patterns, and an X-ray of the retained view stack.
+
+## Documentation
+
+`docs/` is a [VitePress](https://vitepress.dev) site, built into the website's
+`/docs/` folder. The guides show and run the files in `docs/examples`, which are
+type-checked with everything else. The pages under "Types" are generated from
+the library's comments by TypeDoc: run `npm run build` once to see them in
+`npm run dev:docs`. The build fails if an export has no comment.
 
 ## Playground
 

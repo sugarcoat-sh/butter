@@ -1,0 +1,124 @@
+/* What the example apps look like. The guides leave it out of their code. */
+
+.demo-screen {
+  color: #1c1812;
+  font-family: var(--vp-font-family-base);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+/* `.vp-raw` keeps VitePress' reset out as well, so the examples need one. */
+.demo-screen :where(*) {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+}
+
+.demo-screen .screen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 32px 22px;
+  background: #fbf8f2;
+}
+
+.demo-screen .screen--next {
+  background: #ffe9ad;
+}
+
+.demo-screen h1 {
+  font-family: inherit;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.demo-screen button,
+.demo-screen input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font: inherit;
+}
+
+.demo-screen button {
+  cursor: pointer;
+  background: #1c1812;
+  color: #fff;
+  font-weight: 600;
+}
+
+.demo-screen input {
+  margin-top: 4px;
+  border: 1px solid #ddd2bd;
+  background: #fff;
+}
+
+.demo-screen .screen:has(.zone) > :not(.zone) {
+  max-width: 68%;
+}
+
+.demo-screen .zone {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 25%;
+  border-left: 2px dashed #e0a21b;
+  background: rgb(255 205 80 / 0.28);
+}
+
+.demo-screen .cue {
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: #ece4d4;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+
+.demo-screen .cue.is-ready {
+  background: #ffd65a;
+}
+
+.demo-screen .sheet {
+  display: flex;
+  flex-direction: column;
+  padding-top: 48px;
+}
+
+.demo-screen .sheet-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 22px 22px 0 0;
+  background: #fff;
+}
+
+.demo-screen .sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 10px 10px 20px;
+  border-bottom: 1px solid #efe7d8;
+}
+
+.demo-screen .sheet-head button {
+  width: auto;
+  background: none;
+  color: #8a5a00;
+}
+
+.demo-screen .sheet-list {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.demo-screen .sheet-list li {
+  padding: 13px 20px;
+  border-bottom: 1px solid #f4eee2;
+}

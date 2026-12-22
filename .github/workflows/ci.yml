@@ -1,5 +1,6 @@
 # Checks every push and pull request. Pushes to main also deploy the
-# website (demo/: landing page plus /playground/) to GitHub Pages.
+# website (demo/: landing page plus /playground/, docs/: /docs/) to GitHub
+# Pages.
 #
 # npm publishing of @sugarcoat.sh/butter
 #
@@ -58,7 +59,8 @@ jobs:
       - name: Unit tests
         run: npm test
 
-      - name: Build library and website
+      # Also fails on an undocumented export or a dead link in the docs.
+      - name: Build library, website and docs
         run: npm run build
 
       - name: Check tree-shaking of the distributed library
@@ -106,10 +108,10 @@ jobs:
       - name: Install
         run: npm ci
 
-      # The website builds against the library source, so it shows this
-      # commit's library.
-      - name: Build website
-        run: npm run build -w demo
+      # The website and the docs' demos build against the library source, so
+      # they show this commit's library.
+      - name: Build website and docs
+        run: npm run build
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
