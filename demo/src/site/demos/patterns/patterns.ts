@@ -9,7 +9,7 @@ export const patterns = [
     id: "sheet",
     label: "Sheet",
     title: "A sheet that knows when to let go",
-    body: "The sheet rests connected over a page that's still mounted, scaled back and visible behind it. Drag down to dismiss, but only once the list is scrolled to the top. Anywhere else the same drag just scrolls, natively.",
+    body: "The sheet rests connected over a page that's still mounted, scaled back and visible behind it. Drag its header down to dismiss it, or the list once that is at the top. Until then the same drag just scrolls, natively.",
     tip: "Drag the bag bar up. Scroll the list, then pull down from the top.",
     api: ["persistAtRest", ".from.scrollEdge()", "reverseChoreography()"],
     initial: () =>
@@ -22,7 +22,7 @@ export const patterns = [
   }),
 });
 
-// Inside the sheet: only while its list is at the top.
+// Inside the sheet: from its header, or from the top of its list.
 const dismiss = gesture.from
   .scrollEdge(list, "top")
   .to.down()

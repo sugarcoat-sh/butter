@@ -42,15 +42,15 @@ that down:
 | Start                                                | The finger must land                          |
 | ---------------------------------------------------- | --------------------------------------------- |
 | `.from.left()`, `.right()`, `.top()`, or `.bottom()` | Within a distance of that side of the element |
-| `.from.scrollEdge(list, "top")`                      | While `list` is scrolled to that end          |
+| `.from.scrollEdge(list, "top")`                      | In `list` at that end, or outside `list`      |
 | `.from.when(test)`                                   | Wherever your function returns `true`         |
 | `.from.anywhere()`                                   | Anywhere, the same as leaving `.from` out     |
 
 A distance is a number of pixels or any CSS length, such as `"25%"` or
 `"clamp(24px, 8%, 64px)"`. It is measured from the element, not the screen.
 
-For `.when()`, combine the ready-made tests `startedIn()`, `nearEdge()`, and
-`atScrollEdge()` with `anyOf()` and `allOf()`, or write your own:
+For `.when()`, combine the [ready-made tests](/api/gestures#ready-made-tests) with
+`anyOf()` and `allOf()`, or write your own:
 
 <<< @/examples/gestures/snippets.ts#when
 
@@ -58,6 +58,7 @@ For `.when()`, combine the ready-made tests `startedIn()`, `nearEdge()`, and
 iOS and Android use swipes from the edge of the screen for their own back
 gesture, and a page cannot take those over. Start a little further in or use a
 wider zone, and always offer a button as well.
+[More about phones](/guide/phones#swipes-from-the-edge-of-the-screen)
 :::
 
 ## Which way it moves
@@ -151,18 +152,18 @@ On Android:
 
 <<< @/examples/gestures/snippets.ts#haptics
 
-iOS Safari has no vibration API.
+iOS Safari has [no vibration API](/guide/phones#vibration).
 
 ## Alongside scrolling
 
 A sideways gesture on a page that scrolls up and down needs nothing extra. The
 browser keeps scrolling, and Butter takes only the sideways swipes.
 
-When both share a direction, use `.from.scrollEdge()`. This sheet closes when you
-pull it down, but only once its list is at the top. Anywhere else, the same
-movement scrolls the list:
+When both share a direction, use `.from.scrollEdge()`. You can always pull this
+sheet down by its header. In its list, pulling down scrolls until the list is at
+the top, and closes the sheet from there:
 
-<Demo :view="SheetHome" hint="Open the menu, scroll it, then pull down from the top." />
+<Demo :view="SheetHome" hint="Open the menu, scroll it, then pull the header down." />
 
 ::: code-group
 
@@ -174,12 +175,25 @@ movement scrolls the list:
 
 ### Leave an element alone
 
-Text fields and selects never start a gesture. Mark anything else that needs its
-own drags, such as a slider or a row that scrolls sideways:
+Mark anything that needs its own drags, such as a slider or a row that scrolls
+sideways:
 
 ```html
 <div class="chips" data-origin-gesture="ignore">…</div>
 ```
+
+### Swipe from a text field
+
+Text fields, selects, and other form controls never start a gesture, so that they
+work as usual. To let one start a gesture anyway, mark it, or an element around
+several of them:
+
+```html
+<input data-origin-gesture="allow" />
+```
+
+This is made for touch, where a tap still opens the field and a swipe moves the
+page. With a mouse, the same drag also selects text or opens the select.
 
 ## Limits
 

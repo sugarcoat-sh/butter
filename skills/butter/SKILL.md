@@ -69,8 +69,15 @@ animation policy must remain in the owning component.
 Start a builder at `.to` for an anywhere gesture. Add `.from.left()`,
 `.from.right()`, `.from.top()`, `.from.bottom()`, or `.from.when()` only when
 pointer-down eligibility is constrained. Use CSS percentages or `clamp()` for
-responsive edge regions. Mark controls and nested interaction regions with
-`data-origin-gesture="ignore"` when the parent recognizer must yield.
+responsive edge regions. For a drag along the same axis as a scroller, such as
+pulling a sheet down, use `.from.scrollEdge(list, "top")`: it admits a drag in the
+list only at that edge, and around the list always.
+
+Form controls never start a gesture. Mark nested interaction regions with
+`data-origin-gesture="ignore"` when the parent recognizer must yield, and a form
+control with `data-origin-gesture="allow"` when a swipe may start on it.
+
+The full API is documented at <https://butter.sugarcoat.sh/docs/api/>.
 
 ## Design choreography deliberately
 

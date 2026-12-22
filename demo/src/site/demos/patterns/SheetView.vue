@@ -11,8 +11,8 @@ const origin = useOrigin();
 const list = ref<HTMLElement | null>(null);
 
 /*
- * Drag down to dismiss, admitted only while the list is scrolled to the top.
- * Anywhere else, the same downward drag simply scrolls the list natively.
+ * Drag down to dismiss: by the header at any time, and by the list once it is
+ * scrolled to the top. Until then, the same drag scrolls the list natively.
  */
 const dismiss = gesture.from
   .scrollEdge(list, "top")
@@ -83,7 +83,9 @@ function checkout() {
           </span>
           <span class="row-price">{{ price(item.price) }}</span>
         </div>
-        <p class="hint">Scroll back to the top, then drag down to close.</p>
+        <p class="hint">
+          Drag the header down to close, or the list from its top.
+        </p>
       </div>
       <div class="sheet-foot">
         <button

@@ -1,9 +1,9 @@
 import {
   anyOf,
-  atScrollEdge,
   back,
   forward,
   gesture,
+  nearEdge,
   originView,
   progress,
   slideLeft,
@@ -33,12 +33,8 @@ const openNext = gesture.to
 const swipe = useOriginGesture([swipeBack, openNext]);
 // #endregion binding
 
-const list = ref<HTMLElement | null>(null);
-
 // #region when
-gesture.from
-  .when(anyOf(startedIn(".sheet-handle"), atScrollEdge(list, "top")))
-  .to.down();
+gesture.from.when(anyOf(startedIn(".handle"), nearEdge("top", 48))).to.down();
 
 gesture.from
   .when(({ point, bounds }) => point.localY > bounds.height / 2)
