@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { mergeProps } from "vue";
+import { useOriginGesture } from "../gesture/binding";
 import type { OriginGestureSurfaceProps } from "../gesture/types";
-import { useOriginGestures } from "../gesture/binding";
 
 defineOptions({ name: "OriginGestureSurface", inheritAttrs: false });
 
@@ -10,24 +11,17 @@ const props = withDefaults(defineProps<OriginGestureSurfaceProps>(), {
 
 /*
  * All interaction policy belongs to the component that built the definitions.
- * This convenience host only installs them, combines their browser scrolling
- * requirements, and forwards a pointer sequence to every recognizer.
+ * This host only installs them on one element.
  */
-const surface = useOriginGestures(() => props.gestures);
+const binding = useOriginGesture(() => props.gestures);
 </script>
 
 <template>
+  <!-- Merged last: the binding's touch-action must win over a caller's. -->
   <component
     :is="as"
-    :ref="surface.ref"
-    v-bind="{ ...$attrs, ...surface.listeners }"
     class="butter-gesture"
-    :style="[$attrs.style, surface.style]"
-    @pointerdown="surface.onPointerdown"
-    @pointermove="surface.onPointermove"
-    @pointerup="surface.onPointerup"
-    @pointercancel="surface.onPointercancel"
-    @lostpointercapture="surface.onLostpointercapture"
+    v-bind="mergeProps($attrs, binding)"
   >
     <slot />
   </component>

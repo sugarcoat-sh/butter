@@ -268,7 +268,7 @@ export class GestureRecognizer {
     const handle = session.handle ?? (await session.operation);
     if (!handle) return;
     GestureRecognizer.follow(session, handle);
-    const { completion, commitHandlers = [] } = session.definition;
+    const { completion, commitHandlers } = session.definition;
     const context = GestureRecognizer.contextOf(session, handle);
     // finish() fixes the outcome synchronously, before the spring settles.
     const settled = handle.finish(
@@ -317,12 +317,8 @@ export class GestureRecognizer {
     session: PointerSession,
     handle: OriginOperationHandle,
   ) {
-    const {
-      armHandlers = [],
-      disarmHandlers = [],
-      completion,
-      choreography,
-    } = session.definition;
+    const { armHandlers, disarmHandlers, completion, choreography } =
+      session.definition;
     if (!armHandlers.length && !disarmHandlers.length) return;
     const context = GestureRecognizer.contextOf(session, handle);
     // Distance decides arming unless the definition supplies .complete():

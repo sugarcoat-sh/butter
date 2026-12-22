@@ -1,4 +1,4 @@
-import type { CSSProperties, MaybeRefOrGetter } from "vue";
+import type { CSSProperties, MaybeRefOrGetter, VNode } from "vue";
 import type { OriginChoreography } from "../choreography";
 import type { OriginNavigationIntent } from "../navigation";
 import type { OriginContext } from "../scene/types";
@@ -223,11 +223,11 @@ export interface OriginGestureDefinition {
   /** Visual routine paired with the navigation intent. */
   readonly choreography: OriginChoreography;
   /** Handlers run, in order, when a release commits. See `.onCommit()`. */
-  readonly commitHandlers?: readonly OriginGestureCommitHandler[];
+  readonly commitHandlers: readonly OriginGestureCommitHandler[];
   /** Handlers run when a drag starts to qualify to commit. See `.onArm()`. */
-  readonly armHandlers?: readonly OriginGestureCommitHandler[];
+  readonly armHandlers: readonly OriginGestureCommitHandler[];
   /** Handlers run when a drag stops qualifying to commit. */
-  readonly disarmHandlers?: readonly OriginGestureCommitHandler[];
+  readonly disarmHandlers: readonly OriginGestureCommitHandler[];
 }
 
 /**
@@ -241,6 +241,23 @@ export interface OriginGestureDefinition {
 export type OriginGestureCommitHandler = (
   context: OriginGestureCompletionContext,
 ) => void;
+
+/**
+ * Side effects available at every builder stage after the direction. Each
+ * returns the same stage, so they fit anywhere in the chain and accumulate in
+ * order.
+ */
+export interface OriginGestureHooks<Stage> {
+  /** Run `handler` when a release commits. */
+  onCommit(handler: OriginGestureCommitHandler): Stage;
+  /**
+   * Run `handler` during a drag when releasing would start to commit, for
+   * example for a "release now" haptic. See `.onArm()` in the API reference.
+   */
+  onArm(handler: OriginGestureCommitHandler): Stage;
+  /** Run `handler` during a drag when releasing would no longer commit. */
+  onDisarm(handler: OriginGestureCommitHandler): Stage;
+}
 
 /** Direction-selection stage shared by `gesture.to` and `.from.*().to`. */
 export interface OriginGestureToBuilder {
@@ -293,7 +310,7 @@ export type OriginGestureScroller =
   MaybeRefOrGetter<Element | null | undefined> | string;
 
 /** Builder stage after direction is known and completion remains optional. */
-export interface OriginGestureDirectedBuilder {
+export interface OriginGestureDirectedBuilder extends OriginGestureHooks<OriginGestureDirectedBuilder> {
   /** Override the choreography's default release decision. */
   complete(
     predicate: OriginGestureCompletionPredicate,
@@ -302,47 +319,20 @@ export interface OriginGestureDirectedBuilder {
   navigate(
     factory: OriginGestureNavigationFactory,
   ): OriginGestureNavigationBuilder;
-  /** Run `handler` when a release commits. Handlers accumulate in order. */
-  onCommit(handler: OriginGestureCommitHandler): OriginGestureDirectedBuilder;
-  /**
-   * Run `handler` during a drag when releasing would start to commit, for
-   * example for a "release now" haptic. See `.onArm()` in the API reference.
-   */
-  onArm(handler: OriginGestureCommitHandler): OriginGestureDirectedBuilder;
-  /** Run `handler` during a drag when releasing would no longer commit. */
-  onDisarm(handler: OriginGestureCommitHandler): OriginGestureDirectedBuilder;
 }
 
 /** Builder stage after a custom completion policy has been selected. */
-export interface OriginGestureCompletedBuilder {
+export interface OriginGestureCompletedBuilder extends OriginGestureHooks<OriginGestureCompletedBuilder> {
   /** Select the target/history mutation performed on commit. */
   navigate(
     factory: OriginGestureNavigationFactory,
   ): OriginGestureNavigationBuilder;
-  /** Run `handler` when a release commits. Handlers accumulate in order. */
-  onCommit(handler: OriginGestureCommitHandler): OriginGestureCompletedBuilder;
-  /**
-   * Run `handler` during a drag when releasing would start to commit, for
-   * example for a "release now" haptic. See `.onArm()` in the API reference.
-   */
-  onArm(handler: OriginGestureCommitHandler): OriginGestureCompletedBuilder;
-  /** Run `handler` during a drag when releasing would no longer commit. */
-  onDisarm(handler: OriginGestureCommitHandler): OriginGestureCompletedBuilder;
 }
 
 /** Final builder stage waiting for visual choreography. */
-export interface OriginGestureNavigationBuilder {
+export interface OriginGestureNavigationBuilder extends OriginGestureHooks<OriginGestureNavigationBuilder> {
   /** Attach visual choreography and produce an executable definition. */
   animate(choreography: OriginChoreography): OriginGestureDefinition;
-  /** Run `handler` when a release commits. Handlers accumulate in order. */
-  onCommit(handler: OriginGestureCommitHandler): OriginGestureNavigationBuilder;
-  /**
-   * Run `handler` during a drag when releasing would start to commit, for
-   * example for a "release now" haptic. See `.onArm()` in the API reference.
-   */
-  onArm(handler: OriginGestureCommitHandler): OriginGestureNavigationBuilder;
-  /** Run `handler` during a drag when releasing would no longer commit. */
-  onDisarm(handler: OriginGestureCommitHandler): OriginGestureNavigationBuilder;
 }
 
 /** Root of the immutable fluent gesture-definition API. */
@@ -356,56 +346,44 @@ export interface OriginGestureBuilder {
 }
 
 /**
- * DOM bindings returned by {@link useOriginGesture}.
+ * Props returned by {@link useOriginGesture}: `v-bind` them on the one element
+ * that recognizes the gestures.
  *
- * Attach the pointer handlers to the same `HTMLElement` (and `onTouchmove`
- * when {@link needsTouchmove} is true), and apply
- * {@link style}: its `touch-action` keeps native scrolling on every axis no
- * gesture claims.
+ * Bind the whole object. Which listeners it holds depends on the gestures and
+ * the browser, and changes with them.
  */
-export interface OriginGestureBinding {
+// A type alias, because `h()` and `mergeProps()` do not accept interfaces.
+export type OriginGestureBinding = {
   /**
-   * Required size and `touch-action` styles for the gesture host. Reading it
-   * inside a render function tracks changes to the gesture definitions.
+   * Full size, and a `touch-action` that keeps native scrolling on every pan
+   * no gesture needs.
    */
   readonly style: Readonly<CSSProperties>;
-  /** Pointer-down handler that records a potentially eligible gesture. */
+  /** Records a potentially eligible gesture. */
   readonly onPointerdown: (event: PointerEvent) => void;
-  /** Pointer-move handler that recognizes and updates the operation. */
+  /** Recognizes the gesture and updates its operation. */
   readonly onPointermove: (event: PointerEvent) => void;
-  /** Pointer-up handler that commits or cancels using progress and velocity. */
+  /** Commits or cancels, using progress and velocity. */
   readonly onPointerup: (event: PointerEvent) => void;
-  /** Pointer-cancel handler that abandons any captured operation. */
+  /** Abandons any captured operation. */
   readonly onPointercancel: () => void;
   /**
-   * Lost-capture handler. Cancels a captured gesture whose pointer capture
-   * ends without a pointer-up, so the operation never stays stuck mid-way.
+   * Cancels a captured gesture whose pointer capture ends without a
+   * pointer-up, so the operation never stays stuck mid-way.
    */
   readonly onLostpointercapture: (event: PointerEvent) => void;
+  /** Tracks the scroller of `.from.scrollEdge()` gestures. */
+  readonly onScrollCapture?: () => void;
   /**
-   * Touch-move handler for gestures that share an axis with native scrolling
-   * (`.from.scrollEdge()`): it cancels scrolling for a touch such a gesture
-   * claims, and leaves every other touch to the browser. Attach it as a
-   * non-passive listener (Vue's `@touchmove` is), and only when
-   * {@link needsTouchmove} is true.
+   * Claims touches for `.from.scrollEdge()` gestures where the browser lacks
+   * directional `touch-action`.
    */
-  readonly onTouchmove: (event: TouchEvent) => void;
-  /**
-   * Whether any gesture shares an axis with scrolling, so `onTouchmove` must
-   * be attached. Leave it off otherwise: a non-passive touch listener makes
-   * the browser wait for JavaScript on every touch move, which costs frames.
-   */
-  readonly needsTouchmove: boolean;
-  /**
-   * Extra listeners the host needs, as Vue props: `v-bind` them on the host.
-   * Scroll-edge gestures track their scroller here (a passive scroll
-   * listener), plus `onTouchmove` where the browser lacks directional
-   * `touch-action`. Empty for ordinary gestures.
-   */
-  readonly listeners: Readonly<Record<string, (event: Event) => void>>;
-  /** Function ref for the host element: `:ref="binding.ref"`. */
-  readonly ref: (element: unknown) => void;
-}
+  readonly onTouchmove?: (event: TouchEvent) => void;
+  /** Learns the host element, leaving `ref` free for the application. */
+  readonly onVnodeMounted: (vnode: VNode) => void;
+  /** Forgets the host element. */
+  readonly onVnodeBeforeUnmount: (vnode: VNode) => void;
+};
 
 /** Public props accepted by the `OriginGesture` convenience component. */
 export interface OriginGestureProps {

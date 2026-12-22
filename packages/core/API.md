@@ -236,7 +236,8 @@ definition, forwards every pointer event to every recognizer, and derives one
 horizontal drawer and a scroll-edge pull-down can share a host with vertical
 scrolling. See [Scrolling](#scrolling).
 
-The `gestures` list is reactive, including its length. Recognizers are kept per list position, so a re-render with new
+The `gestures` list is reactive, including its length. Recognizers are kept per
+list position, so a re-render with new
 definition objects never interrupts a gesture in progress; each change applies
 from the next pointer-down. The owning page remains the visible declaration
 point for every `.from`, `.to`, `.complete`, `.navigate`, and `.animate` choice.
@@ -567,56 +568,42 @@ gesture.to
   .animate(slideLeft);
 ```
 
-### `useOriginGesture(definition)`
+### `useOriginGesture(gestures)`
 
-Creates one primary-pointer, single-axis recognizer owned by the component that
-calls it. `definition` may also be a ref or getter; a changed definition
-applies from the next pointer-down.
+Recognizes gestures on an element the calling component already has. It returns
+the props that element needs; `v-bind` them:
 
-```ts
+```vue
+<script setup lang="ts">
 const open = useOriginGesture(
   gesture.to
     .left({ threshold: 10 })
     .navigate(() => forward(originView(DetailsView)))
     .animate(slideLeft),
 );
+</script>
+
+<template>
+  <article class="card" v-bind="open">…</article>
+</template>
 ```
 
-The return value contains:
+`gestures` is one definition or a list of them, or a ref or getter returning
+either. A change applies from the next pointer-down and never interrupts a
+gesture in progress.
 
-```ts
-interface OriginGestureBinding {
-  readonly style: Readonly<CSSProperties>;
-  readonly onPointerdown: (event: PointerEvent) => void;
-  readonly onPointermove: (event: PointerEvent) => void;
-  readonly onPointerup: (event: PointerEvent) => void;
-  readonly onPointercancel: () => void;
-  readonly onLostpointercapture: (event: PointerEvent) => void;
-  readonly listeners: Readonly<Record<string, (event: Event) => void>>;
-  readonly ref: (element: unknown) => void;
-}
-```
+The result is a computed ref, so a render function reads it itself:
+`h("article", { class: "card", ...open.value })`.
 
-Apply the pointer handlers, the returned style, and `listeners` to the same
-element, and pass `ref` as its function ref:
+The props are a full size and a `touch-action` in `style` (see
+[Scrolling](#scrolling)), and the listeners the gestures need. Scroll-edge
+gestures add one that tracks their scroller, and where the browser lacks
+directional `touch-action` a `touchmove` handler, so bind the whole object
+rather than picking listeners from it. `ref`, `class`, and any further styles
+and listeners remain yours to set.
 
-```vue
-<div
-  :ref="binding.ref"
-  :style="binding.style"
-  v-bind="binding.listeners"
-  @pointerdown="binding.onPointerdown"
-  @pointermove="binding.onPointermove"
-  @pointerup="binding.onPointerup"
-  @pointercancel="binding.onPointercancel"
-  @lostpointercapture="binding.onLostpointercapture"
-/>
-```
-
-The style sets dimensions and the host's `touch-action` (see
-[Scrolling](#scrolling)). `listeners` is empty for ordinary gestures; for
-scroll-edge gestures it tracks the scroller, and where the browser lacks
-directional `touch-action` it adds a `touchmove` handler.
+`OriginGesture` and `OriginGestureSurface` are this composable on an element of
+their own.
 
 Recognition requires:
 
@@ -963,7 +950,9 @@ internal action.
 - `OriginGestureDirectionOptions`: `threshold`, `axisDominance`, `distance`,
   and `progressFrom`.
 - `OriginGestureProgressAnchor`: `"recognition"` or `"pointerdown"`.
-- `OriginGestureBinding`: host style and four pointer handlers.
+- `OriginGestureBinding`: the props `useOriginGesture()` returns.
+- `OriginGestureHooks`: `.onCommit()`, `.onArm()`, and `.onDisarm()`, shared by
+  every builder stage after the direction.
 - `OriginGestureSurfaceProps`: shared host tag and completed definition list.
 - `MaybeOriginNavigationIntent`: synchronous or asynchronous nullable
   navigation-factory result.
@@ -1110,7 +1099,7 @@ fallback is used only for scroll-edge gestures and only where it is needed.
 Nested scroll containers: browsers apply `touch-action` only up to the nearest
 scroll container, so a list scrolling inside a horizontal gesture host would
 otherwise let the browser take horizontal drags and cancel the gesture. Each
-host publishes its value as the inherited `--nvo-touch-action` custom property,
+host publishes its value as the inherited `--butter-touch-action` custom property,
 and the package stylesheet applies it to descendants, so nested lists keep
 `pan-y` too. This requires `@sugarcoat.sh/butter/style.css`.
 

@@ -262,6 +262,10 @@ Use `OriginGesture` when only one definition owns the host:
 </OriginGesture>
 ```
 
+To recognize gestures on an element the component already has, bind
+`useOriginGesture()` to it: `<article v-bind="swipe">`. Bind the whole object;
+`ref`, `class`, and other listeners stay free for the component.
+
 ## Custom choreography
 
 Effects are recomputed often. Keep them pure:

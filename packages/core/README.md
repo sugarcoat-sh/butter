@@ -101,7 +101,7 @@ There is no global navigation declaration. If this component should not
 support that gesture, it simply does not render `OriginGesture`.
 
 For an existing element where an additional wrapper is undesirable, use
-`useOriginGesture()` and attach its four pointer handlers directly.
+`useOriginGesture()` and bind its result: `<article v-bind="swipe">`.
 
 For several gestures on one page surface, keep the definitions in the page and
 pass them to the policy-neutral host:
@@ -133,6 +133,7 @@ import {
   useOriginGesture,
 } from "@sugarcoat.sh/butter";
 
+// In the template: <article v-bind="goBack">
 const goBack = useOriginGesture(
   gesture.from
     .left("max(24px, 6%)")

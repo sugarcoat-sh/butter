@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import type { OriginGestureProps } from "../gesture/types";
+import { mergeProps } from "vue";
 import { useOriginGesture } from "../gesture/binding";
+import type { OriginGestureProps } from "../gesture/types";
 
 defineOptions({ name: "OriginGesture", inheritAttrs: false });
 
@@ -9,26 +10,18 @@ const props = withDefaults(defineProps<OriginGestureProps>(), {
 });
 
 /*
- * This convenience component makes the declaration live exactly where the
- * developer writes it. `useOriginGesture()` is also public for components that
- * cannot accept an extra wrapper element. A new `gesture` prop applies from
- * the next pointer-down.
+ * Declares one gesture exactly where the developer writes it. Components that
+ * cannot take an extra element bind `useOriginGesture()` to their own.
  */
-const gesture = useOriginGesture(() => props.gesture);
+const binding = useOriginGesture(() => props.gesture);
 </script>
 
 <template>
+  <!-- Merged last: the binding's touch-action must win over a caller's. -->
   <component
     :is="as"
-    :ref="gesture.ref"
-    v-bind="{ ...$attrs, ...gesture.listeners }"
     class="butter-gesture"
-    :style="gesture.style"
-    @pointerdown="gesture.onPointerdown"
-    @pointermove="gesture.onPointermove"
-    @pointerup="gesture.onPointerup"
-    @pointercancel="gesture.onPointercancel"
-    @lostpointercapture="gesture.onLostpointercapture"
+    v-bind="mergeProps($attrs, binding)"
   >
     <slot />
   </component>

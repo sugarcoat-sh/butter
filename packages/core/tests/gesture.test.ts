@@ -11,7 +11,6 @@ import {
   originView,
   replace,
   useOriginGesture,
-  type OriginGestureBinding,
   type OriginGestureCompletionContext,
 } from "../src";
 
@@ -176,7 +175,6 @@ describe("gesture builder", () => {
       vi.fn(() => ({ matches: true }) as MediaQueryList),
     );
     const Target = component("Target");
-    let binding: OriginGestureBinding | undefined;
     let completion: OriginGestureCompletionContext | undefined;
     const definition = gesture.to
       .right({ progressFrom: "pointerdown" })
@@ -190,20 +188,9 @@ describe("gesture builder", () => {
     const Initial = defineComponent({
       name: "Initial",
       setup() {
-        binding = useOriginGesture(definition);
+        const binding = useOriginGesture(definition);
         return () =>
-          h(
-            "div",
-            {
-              id: "gesture-host",
-              style: binding!.style,
-              onPointerdown: binding!.onPointerdown,
-              onPointermove: binding!.onPointermove,
-              onPointerup: binding!.onPointerup,
-              onPointercancel: binding!.onPointercancel,
-            },
-            "Initial",
-          );
+          h("div", { id: "gesture-host", ...binding.value }, "Initial");
       },
     });
     const scene = createOriginScene({
@@ -284,18 +271,7 @@ describe("gesture builder", () => {
       setup() {
         const binding = useOriginGesture(definition);
         return () =>
-          h(
-            "div",
-            {
-              id: "gesture-host",
-              style: binding.style,
-              onPointerdown: binding.onPointerdown,
-              onPointermove: binding.onPointermove,
-              onPointerup: binding.onPointerup,
-              onPointercancel: binding.onPointercancel,
-            },
-            "Initial",
-          );
+          h("div", { id: "gesture-host", ...binding.value }, "Initial");
       },
     });
     const scene = createOriginScene({
