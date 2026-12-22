@@ -7,7 +7,11 @@ import {
   type MaybeRefOrGetter,
 } from "vue";
 import type { OriginAction } from "../navigation";
-import { DEFAULT_COMMIT_THRESHOLD, OriginSceneError } from "../scene/graph";
+import {
+  coveredShare,
+  DEFAULT_COMMIT_THRESHOLD,
+  OriginSceneError,
+} from "../scene/graph";
 import { useOrigin, type UseOrigin } from "../scene/scene";
 import type { OriginContext, OriginOperationHandle } from "../scene/types";
 import { clamp01, measureRect, warn, type OriginRect } from "../shared";
@@ -345,11 +349,6 @@ export class DirectionalTracker {
     this.samples = [{ time: start.timeStamp, position: 0 }];
   }
 
-  /** Directed distance ÷ gesture distance, clamped to `0..1`. */
-  get progress(): number {
-    return clamp01(this.rawProgress);
-  }
-
   /** Movement from the start without recording a sample. */
   displacement(event: Pick<PointerSample, "clientX" | "clientY">) {
     const dx = event.clientX - this.start.clientX;
@@ -453,8 +452,8 @@ interface PointerSession {
    * this touch from native scrolling (`ours`) or not yet decided.
    */
   scroll: "pending" | "ours";
-  /** Latest pointer position, for the touch-move decision. */
-  last: { readonly clientX: number; readonly clientY: number };
+  /** Latest pointer event of the sequence. */
+  last: PointerEvent;
   /** Movement passed the recognition threshold and the pointer is captured. */
   captured: boolean;
   /** Releasing now would commit; drives `.onArm()` and `.onDisarm()`. */
@@ -570,7 +569,7 @@ export class GestureRecognizer {
         ),
       ),
       scroll: "pending",
-      last: { clientX: event.clientX, clientY: event.clientY },
+      last: event,
       captured: false,
       armed: false,
       operation: null,
@@ -582,7 +581,7 @@ export class GestureRecognizer {
     const session = this.sessionFor(event);
     if (!session) return;
 
-    session.last = { clientX: event.clientX, clientY: event.clientY };
+    session.last = event;
     if (!session.captured) {
       /*
        * A mouse or pen released outside the host never delivers pointerup
@@ -599,7 +598,6 @@ export class GestureRecognizer {
       if (session.definition.recognition.progressFrom !== "pointerdown")
         session.tracker.anchorAt(event);
       session.tracker.sample(event);
-      this.updateArming(session, event);
       const action = await this.resolveAction(session.definition);
       // The pointer may have been released or cancelled meanwhile.
       if (this.session !== session) return;
@@ -621,14 +619,14 @@ export class GestureRecognizer {
     } else {
       event.preventDefault();
       session.tracker.sample(event);
-      this.updateArming(session, event);
     }
 
-    // Progress is read after the await so the latest buffered sample wins.
-    const pending = session.operation;
-    const handle = pending ? await pending : null;
-    if (this.session === session && session.operation === pending)
-      handle?.update(session.tracker.rawProgress, session.tracker.velocity);
+    // Moves made while the operation begins are buffered in the tracker; the
+    // first update after it begins applies the latest one.
+    const handle = session.handle ?? (await session.operation);
+    if (!handle || this.session !== session) return;
+    GestureRecognizer.follow(session, handle);
+    GestureRecognizer.updateArming(session, handle);
   }
 
   async pointerUp(event: PointerEvent): Promise<void> {
@@ -637,25 +635,22 @@ export class GestureRecognizer {
     this.session = null;
     if (!session.captured) return;
 
-    const { tracker, definition } = session;
-    tracker.sample(event);
-    const context = GestureRecognizer.contextOf(session, event);
-    const commit = definition.completion?.(context);
-    const { rawProgress: progress, velocity } = tracker;
-
+    session.last = event;
+    session.tracker.sample(event);
     // Usually the operation began long ago: finish it without awaiting, so
     // commit handlers run inside this pointer-up (iOS only allows haptics,
     // audio, and clipboard writes during the user's gesture).
-    const handle =
-      session.handle ?? (session.operation ? await session.operation : null);
+    const handle = session.handle ?? (await session.operation);
     if (!handle) return;
-    handle.update(progress, velocity);
+    GestureRecognizer.follow(session, handle);
+    const { completion, commitHandlers = [] } = session.definition;
+    const context = GestureRecognizer.contextOf(session, handle);
     // finish() fixes the outcome synchronously, before the spring settles.
     const settled = handle.finish(
-      commit === undefined ? undefined : { commit },
+      completion && { commit: completion(context) },
     );
     if (handle.intent === "commit")
-      GestureRecognizer.notify(definition.commitHandlers ?? [], context);
+      GestureRecognizer.notify(commitHandlers, context);
     await settled;
   }
 
@@ -684,19 +679,33 @@ export class GestureRecognizer {
     await handle?.cancel();
   }
 
+  /** Move the operation with the pointer, from where it began. */
+  private static follow(
+    { tracker }: PointerSession,
+    handle: OriginOperationHandle,
+  ) {
+    handle.update(handle.startProgress + tracker.rawProgress, tracker.velocity);
+  }
+
   /** Fire `.onArm()` / `.onDisarm()` when the release decision would flip. */
-  private updateArming(session: PointerSession, event: PointerEvent) {
-    const { definition, tracker } = session;
-    const armHandlers = definition.armHandlers ?? [];
-    const disarmHandlers = definition.disarmHandlers ?? [];
+  private static updateArming(
+    session: PointerSession,
+    handle: OriginOperationHandle,
+  ) {
+    const {
+      armHandlers = [],
+      disarmHandlers = [],
+      completion,
+      choreography,
+    } = session.definition;
     if (!armHandlers.length && !disarmHandlers.length) return;
-    const context = GestureRecognizer.contextOf(session, event);
+    const context = GestureRecognizer.contextOf(session, handle);
     // Distance decides arming unless the definition supplies .complete():
     // velocity changes too quickly to drive a cue without flickering.
-    const armed = definition.completion
-      ? definition.completion(context)
-      : tracker.progress >=
-        (definition.choreography.commitThreshold ?? DEFAULT_COMMIT_THRESHOLD);
+    const armed = completion
+      ? completion(context)
+      : context.progress >=
+        (choreography.commitThreshold ?? DEFAULT_COMMIT_THRESHOLD);
     if (armed === session.armed) return;
     session.armed = armed;
     GestureRecognizer.notify(armed ? armHandlers : disarmHandlers, context);
@@ -704,13 +713,15 @@ export class GestureRecognizer {
 
   private static contextOf(
     session: PointerSession,
-    event: PointerEvent,
+    { startProgress }: OriginOperationHandle,
   ): OriginGestureCompletionContext {
-    const { tracker } = session;
+    const { tracker, last: event } = session;
     return {
       origin: session.origin,
       direction: session.definition.direction,
-      progress: tracker.progress,
+      progress: clamp01(
+        coveredShare(startProgress + tracker.rawProgress, startProgress),
+      ),
       velocity: tracker.velocity,
       distance: tracker.distance,
       crossDistance: tracker.crossDistance,

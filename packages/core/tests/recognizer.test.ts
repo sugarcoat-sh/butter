@@ -324,12 +324,12 @@ describe("reactive gesture props", () => {
 });
 
 describe("commitVelocity", () => {
-  const operation = (commitVelocity: number | undefined, velocity: number) =>
-    ({
-      progress: 0.1,
-      velocity,
-      choreography: { effects: () => ({}), commitVelocity },
-    }) as unknown as Parameters<typeof shouldCommit>[0];
+  const operation = (commitVelocity: number | undefined, velocity: number) => ({
+    startProgress: 0,
+    progress: 0.1,
+    velocity,
+    choreography: { effects: () => ({}), commitVelocity },
+  });
 
   it("defaults to 0.2", () => {
     expect(shouldCommit(operation(undefined, 0.19), {})).toBe(false);
@@ -343,13 +343,11 @@ describe("commitVelocity", () => {
   });
 
   it("lets a fast flick's direction veto the distance", () => {
-    const at = (progress: number, velocity: number) =>
-      ({
-        progress,
-        velocity,
-        choreography: { effects: () => ({}) },
-      }) as unknown as Parameters<typeof shouldCommit>[0];
-    // Past the 0.36 threshold, but flicked back toward the start: cancels.
+    const at = (progress: number, velocity: number) => ({
+      ...operation(undefined, velocity),
+      progress,
+    });
+    // Past the 0.25 threshold, but flicked back toward the start: cancels.
     expect(shouldCommit(at(0.8, -0.5), {})).toBe(false);
     // Barely started, but flicked forward: commits.
     expect(shouldCommit(at(0.05, 0.5), {})).toBe(true);

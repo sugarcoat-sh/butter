@@ -150,7 +150,11 @@ export interface OriginGestureCompletionContext {
   readonly origin: OriginContext;
   /** Recognized movement direction. */
   readonly direction: OriginGestureDirection;
-  /** Normalized directed distance, clamped to `0..1`. */
+  /**
+   * How much of the way still to go the finger has covered, `0..1`: the
+   * directed distance divided by the gesture distance. When the gesture caught
+   * a page part-way through a transition, only the part left counts.
+   */
   readonly progress: number;
   /** Latest normalized progress units per second. */
   readonly velocity: number;
@@ -643,7 +647,8 @@ export const allOf =
 
 /**
  * Release criterion: commit once the gesture has covered at least `percent`
- * of the host along its direction (0–100).
+ * of the host along its direction (0–100), or of what was left of the
+ * transition when the gesture caught a moving page.
  */
 export const progress =
   (percent: number): OriginGestureCompletionPredicate =>

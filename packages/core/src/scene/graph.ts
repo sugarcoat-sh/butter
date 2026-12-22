@@ -74,13 +74,27 @@ export const DEFAULT_COMMIT_THRESHOLD = 0.25;
 export const DEFAULT_COMMIT_VELOCITY = 0.2;
 
 /**
+ * How much of the way still to go an operation has covered: `0` where it
+ * started, `1` at full progress. It is `progress` itself unless the operation
+ * took over a moving page (see `startProgress`).
+ */
+export const coveredShare = (
+  progress: number,
+  startProgress: number,
+): number =>
+  progress >= 1 ? 1 : (progress - startProgress) / (1 - startProgress);
+
+/**
  * Decide a release outcome from explicit options, or from velocity and
  * progress: a flick at least `commitVelocity` fast decides by its direction,
  * forward committing and backward cancelling, regardless of distance. Slower
- * releases commit once progress reaches `commitThreshold`.
+ * releases commit once they cover `commitThreshold` of the way to go.
  */
 export const shouldCommit = (
-  operation: MutableOriginOperation,
+  operation: Pick<
+    MutableOriginOperation,
+    "choreography" | "progress" | "startProgress" | "velocity"
+  >,
   options: OriginFinishOptions,
 ): boolean => {
   if (options.commit !== undefined) return options.commit;
@@ -88,8 +102,19 @@ export const shouldCommit = (
   const flick = commitVelocity ?? DEFAULT_COMMIT_VELOCITY;
   if (operation.velocity >= flick) return true;
   if (operation.velocity <= -flick) return false;
-  return operation.progress >= (commitThreshold ?? DEFAULT_COMMIT_THRESHOLD);
+  return (
+    coveredShare(operation.progress, operation.startProgress) >=
+    (commitThreshold ?? DEFAULT_COMMIT_THRESHOLD)
+  );
 };
+
+/** Where a new operation leads, and how much of the way is already done. */
+interface ResolvedTarget {
+  readonly target: SceneNodeRecord;
+  readonly startProgress: number;
+  /** Connected resting edge set aside until the operation is decided. */
+  readonly suspendedEdge?: MutableOriginOperation;
+}
 
 /**
  * The scene model: nodes, operation edges, and the rules that rewrite them.
@@ -258,10 +283,13 @@ export class SceneGraph {
         "persistAtRest choreographies require retained-history push navigation.",
       );
 
-    const { target, suspendedEdge } =
+    const { target, startProgress, suspendedEdge }: ResolvedTarget =
       history === "back"
         ? this.resolveBackTarget(origin)
-        : { target: this.createForwardTarget(origin, action, history) };
+        : {
+            target: this.createForwardTarget(origin, action, history),
+            startProgress: 0,
+          };
 
     const operation = this.createOperation({
       originKey,
@@ -270,6 +298,7 @@ export class SceneGraph {
       choreography: action.choreography,
       placement: action.placement ?? "above",
       history,
+      startProgress,
       originRect,
     });
     target.incomingOperationId = operation.id;
@@ -403,13 +432,10 @@ export class SceneGraph {
    * If the origin's incoming edge comes from that previous entry (a forward
    * push still settling, or a connected resting edge), the edge is collapsed
    * first. Creating a new edge back to its origin would otherwise form X→Y→X.
-   * Reciprocal choreographies begin at the same visual endpoints, so this
-   * handoff is continuous without remounting either node.
+   * The back starts where the push had got to, so reciprocal choreographies
+   * hand over without a jump, and neither node remounts.
    */
-  private resolveBackTarget(origin: SceneNodeRecord): {
-    target: SceneNodeRecord;
-    suspendedEdge?: MutableOriginOperation;
-  } {
+  private resolveBackTarget(origin: SceneNodeRecord): ResolvedTarget {
     const previousKey = origin.previousNodeKey;
     if (!previousKey)
       throw new OriginSceneError(
@@ -423,6 +449,7 @@ export class SceneGraph {
         `Cannot go back to missing retained entry "${previousKey}".`,
       );
 
+    let startProgress = 0;
     let suspendedEdge: MutableOriginOperation | undefined;
     const incoming = this.incomingOf(origin);
     if (incoming?.originKey === target.key) {
@@ -431,6 +458,8 @@ export class SceneGraph {
           "undecided-forward",
           "Cannot go back through an undecided forward operation.",
         );
+      // A push 70% of the way in is a back with 30% already done.
+      startProgress = 1 - incoming.progress;
       if (incoming.phase !== "finished") this.commit(incoming.id);
 
       const resting = this.operations.get(incoming.id);
@@ -464,7 +493,7 @@ export class SceneGraph {
         "target-busy",
         `Retained target "${target.key}" is already transitioning.`,
       );
-    return { target, suspendedEdge };
+    return { target, startProgress, suspendedEdge };
   }
 
   /** Create the target node for a push or replace operation. */
@@ -541,6 +570,7 @@ export class SceneGraph {
       | "choreography"
       | "placement"
       | "history"
+      | "startProgress"
       | "originRect"
     >,
   ): MutableOriginOperation {
@@ -552,7 +582,8 @@ export class SceneGraph {
       choreography: markRaw(init.choreography),
       placement: init.placement,
       history: init.history,
-      progress: 0,
+      startProgress: init.startProgress,
+      progress: init.startProgress,
       overshoot: 0,
       velocity: 0,
       phase: "preparing",

@@ -307,6 +307,7 @@ class OperationHandle implements OriginOperationHandle {
   readonly id: number;
   readonly originKey: string;
   readonly targetKey: string;
+  readonly startProgress: number;
 
   constructor(
     private readonly scene: Scene,
@@ -319,6 +320,7 @@ class OperationHandle implements OriginOperationHandle {
     this.id = operation.id;
     this.originKey = operation.originKey;
     this.targetKey = targetKey;
+    this.startProgress = operation.startProgress;
   }
 
   get intent(): OriginOperationIntent {

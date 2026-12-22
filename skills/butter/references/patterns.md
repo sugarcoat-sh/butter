@@ -232,6 +232,12 @@ By default a release is decided by the choreography: a flick at least
 committing and backward cancelling; slower releases commit at
 `commitThreshold` (default `0.25`). Tune those on the choreography first.
 
+A back that catches a push still settling starts where the push had got to
+(`handle.startProgress`), and `commitThreshold` and `progress()` then measure
+the part that is left. Pair each push with a mirrored back choreography
+(`reverseChoreography()`), or the page jumps when it is caught. Code that calls
+`handle.update()` itself must add the drag to `handle.startProgress`.
+
 Set explicit completion policy only when a gesture needs different rules:
 
 ```ts

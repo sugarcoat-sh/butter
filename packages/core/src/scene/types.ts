@@ -66,6 +66,12 @@ export interface OriginOperation {
   readonly placement: OriginPlacement;
   /** Retained-history behavior performed if this operation commits. */
   readonly history: OriginHistoryMode;
+  /**
+   * Progress at which this operation began. `0`, unless it is a back that
+   * caught a push still settling: that back starts where the push had got to,
+   * so a push 70% of the way in gives a back starting at `0.3`.
+   */
+  readonly startProgress: number;
   /** Normalized progress in the inclusive range `0..1`. */
   readonly progress: number;
   /** Drag distance past either end of `progress`; usually `0`. */
@@ -120,6 +126,12 @@ export interface OriginOperationHandle {
   readonly originKey: string;
   /** Key of the newly mounted or retained target node. */
   readonly targetKey: string;
+  /**
+   * Progress at which the operation began: `0`, unless it caught a push that
+   * was still settling. Add it to a drag's own progress so the page continues
+   * from where it was: `handle.update(handle.startProgress + dragged)`.
+   */
+  readonly startProgress: number;
   /**
    * The operation's selected outcome. It becomes `commit` or `cancel`
    * synchronously when `finish()` or `cancel()` is called, before settling.
@@ -235,6 +247,8 @@ export interface MutableOriginOperation {
   placement: OriginPlacement;
   /** Retained-history behavior selected for this operation. */
   history: OriginHistoryMode;
+  /** Progress at which the operation began. */
+  startProgress: number;
   /** Normalized progress. */
   progress: number;
   /** Drag distance past either end of `progress`. */

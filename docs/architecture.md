@@ -112,6 +112,11 @@ At pointer release, the operation decides synchronously whether it will commit
 or cancel. Its spring may continue afterward. A retained target can therefore
 originate another routine while the preceding spring is still visible.
 
+Going back while the push is still settling reverses it in place. The push edge
+X→Y is finalized and replaced by a back edge Y→X, which starts at one minus the
+push's progress (`startProgress`). With mirrored choreographies both edges
+describe the same pose at that moment, so the handover is invisible.
+
 ### Nested scenes
 
 An `OriginScene` may be rendered inside a view owned by another scene. The

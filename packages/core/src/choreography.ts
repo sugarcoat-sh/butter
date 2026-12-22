@@ -115,7 +115,11 @@ export interface OriginChoreography {
    */
   effects(context: OriginChoreographyContext): OriginEffectSet;
   /**
-   * Gesture progress required to retain the target after release.
+   * How much of the way still to go a release must have covered to commit.
+   *
+   * Normally that is simply progress. A back that catches a push still
+   * settling starts part-way (`startProgress`), and the threshold then applies
+   * to the part that is left, so it stays reachable wherever the page is.
    *
    * @defaultValue `0.25`
    */

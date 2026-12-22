@@ -499,11 +499,13 @@ Release predicates for `.complete()`:
 
 | Helper                       | Commits when                                                       |
 | ---------------------------- | ------------------------------------------------------------------ |
-| `progress(percent)`          | The gesture covered at least `percent` of the host (0–100)         |
+| `progress(percent)`          | The gesture covered at least `percent` of the way to go (0–100)    |
 | `velocity(percentPerSecond)` | The pointer moves towards completion at least that fast at release |
 
 Both are measured along the gesture's direction relative to the host's size,
-so `velocity(50)` means half the host per second. Moving back towards the
+so `velocity(50)` means half the host per second and `progress(40)` 40% of the
+host, or of what was left when the gesture
+[caught a moving page](#catching-a-moving-page). Moving back towards the
 start never satisfies `velocity()`. Combine them with `anyOf()`/`allOf()`, and
 include `progress()` so slow, long drags still commit:
 
@@ -546,7 +548,7 @@ function.
 `.onArm(handler)` and `.onDisarm(handler)` follow the same rules and run during
 the drag: `onArm` when releasing would start to commit, `onDisarm` when it no
 longer would. Use them for a "release now" cue or haptic. Arming follows
-distance (`progress >= commitThreshold`) because velocity changes too quickly to
+distance (`commitThreshold`) because velocity changes too quickly to
 drive a cue without flickering; when the definition has a `.complete()`
 predicate, that predicate decides arming instead.
 
@@ -742,7 +744,8 @@ decides first, then distance:
 - a flick at least `commitVelocity` fast (default `0.2` progress units per
   second, about 80px/s across a 390px phone) decides by its direction: forward
   commits, backward cancels, regardless of progress;
-- a slower release commits when `progress >= commitThreshold`, default `0.25`.
+- a slower release commits once it has covered `commitThreshold` of the way
+  still to go, default `0.25`.
 
 The included presets use these defaults.
 
@@ -750,6 +753,29 @@ Velocity is normalized by the gesture host's size, so `1` is one full width (or
 height) per second.
 
 The operation's intent becomes final before its spring settles.
+
+### Catching a moving page
+
+A back may begin while the push that opened the page is still settling. It then
+starts where the push had got to instead of at zero: `startProgress` is `0.3`
+when the page was 70% of the way in. Three things follow:
+
+- **Nothing jumps**, as long as the back choreography mirrors the push
+  (`slideLeft` and `slideRight`, or `reverseChoreography()`). Unrelated
+  choreographies have no shared pose to hand over at.
+- **The page moves exactly as far as the finger**, from wherever it was caught.
+  Dragging the other way takes progress below `startProgress`, down to `0`,
+  which finishes the push by hand.
+- **The threshold applies to what is left.** "The way still to go" runs from
+  `startProgress` to `1`. Caught with 60% left, the default threshold needs a
+  drag of 15% of the width; caught with 10% left, 2.5%. A page caught near the
+  edge of the screen can therefore always be sent back with the room there is.
+
+An operation that starts at rest has `startProgress` `0`, so "the way still to
+go" is the whole way and the rule reads `progress >= commitThreshold`. The same
+measure is the `progress` that `.complete()`, `.onArm()`, and `progress(40)`
+see. `commitVelocity` is not scaled: a flick decides by its direction wherever
+the page is.
 
 ### Included presets
 
@@ -859,14 +885,24 @@ the settling spring runs.
 
 Calling `update()` while an operation settles catches it: the spring stops and
 progress is under control again, for example to grab a transition that is
-still animating. A later `finish()` decides the outcome, and any earlier
-`finish()` promise resolves with that final outcome.
+still animating. A later `finish()` decides the outcome. An operation has one
+final outcome, and every `finish()` call resolves with it, whether it was
+interrupted, decided by another operation, or made after the operation ended.
+
+`update()` sets where the page is, not how far a finger moved. When driving an
+operation by hand, add the drag to where it began (see
+[Catching a moving page](#catching-a-moving-page)):
+
+```ts
+handle.update(handle.startProgress + draggedPx / width);
+```
 
 | Member                        | Description                                         |
 | ----------------------------- | --------------------------------------------------- |
 | `id`                          | Unique operation ID                                 |
 | `originKey`                   | Source node key                                     |
 | `targetKey`                   | Created or retained target node key                 |
+| `startProgress`               | Where it began: `0` unless it caught a moving page  |
 | `update(progress, velocity?)` | Update normalized interactive state                 |
 | `finish(options?)`            | Decide, settle, and return whether target committed |
 | `intent`                      | Selected outcome: `undecided`, `commit`, `cancel`   |
