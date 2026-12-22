@@ -10,7 +10,7 @@ import { links } from "../links";
       <div class="hero-copy">
         <a class="hero-badge" :href="links.npm">
           <span class="hero-badge-new">New</span>
-          Butter 0.0.2 is on npm
+          Butter 0.0.3 is on npm
           <span aria-hidden="true">→</span>
         </a>
         <h1 class="display hero-title">
