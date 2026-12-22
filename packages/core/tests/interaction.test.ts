@@ -432,3 +432,149 @@ describe(".onArm() and .onDisarm()", () => {
     expect(events).toEqual(["arm 0.25", "disarm 0.15", "arm 0.45"]);
   });
 });
+
+describe("the order of a drag's hooks", () => {
+  /** A left swipe on a 200px host that logs every hook. */
+  function logged(navigate: () => unknown = toTarget) {
+    const events: string[] = [];
+    const definition = gesture.to
+      .left()
+      .navigate(navigate as typeof toTarget)
+      .onArm(() => events.push("arm"))
+      .onDisarm(() => events.push("disarm"))
+      .onCommit(() => events.push("commit"))
+      .onCancel(() => events.push("cancel"))
+      .animate(motion);
+    return { events, definition };
+  }
+  /** Press at x=190 and move through `path`; recognized at the first point. */
+  async function drag(host: HTMLElement, path: [x: number, time: number][]) {
+    host.dispatchEvent(pointer("pointerdown", 190, 100, 0));
+    for (const [x, time] of path) {
+      host.dispatchEvent(pointer("pointermove", x, 100, time));
+      await flush();
+    }
+  }
+  const armed: [number, number][] = [
+    [180, 100],
+    [100, 1000],
+  ];
+
+  it("ends a flick back with onCancel, not onDisarm", async () => {
+    const { events, definition } = logged();
+    const { host, scene } = await mount(hostFor(definition));
+    await drag(host, armed);
+    // Still past the threshold, but moving back fast.
+    host.dispatchEvent(pointer("pointermove", 115, 100, 1200));
+    await flush();
+    host.dispatchEvent(pointer("pointerup", 120, 100, 1210));
+    // Inside the pointer-up, before the page has moved.
+    expect(events).toEqual(["arm", "cancel"]);
+    expect(scene.operations.value[0]).toMatchObject({ intent: "cancel" });
+    await flush();
+    expect(events).toEqual(["arm", "cancel"]);
+  });
+
+  it("ends an early release with onCancel", async () => {
+    const { events, definition } = logged();
+    const { host } = await mount(hostFor(definition));
+    await drag(host, [...armed, [170, 2000]]);
+    host.dispatchEvent(pointer("pointerup", 170, 100, 3000));
+    await flush();
+    expect(events).toEqual(["arm", "disarm", "cancel"]);
+  });
+
+  it("ends a commit with onCommit alone", async () => {
+    const { events, definition } = logged();
+    const { host } = await mount(hostFor(definition));
+    await drag(host, armed);
+    host.dispatchEvent(pointer("pointerup", 100, 100, 2000));
+    host.dispatchEvent(pointer("lostpointercapture", 100, 100, 2000));
+    await flush();
+    expect(events).toEqual(["arm", "commit"]);
+  });
+
+  it("commits a flick that never armed", async () => {
+    const { events, definition } = logged();
+    const { host } = await mount(hostFor(definition));
+    await drag(host, [
+      [180, 16],
+      [160, 32],
+    ]);
+    host.dispatchEvent(pointer("pointerup", 150, 100, 40));
+    await flush();
+    expect(events).toEqual(["commit"]);
+  });
+
+  it.each(["pointercancel", "lostpointercapture", "pointerdown"])(
+    "cancels once when interrupted by %s",
+    async (type) => {
+      const { events, definition } = logged();
+      const { host } = await mount(hostFor(definition));
+      await drag(host, armed);
+      host.dispatchEvent(pointer(type, 100, 100, 1100));
+      expect(events).toEqual(["arm", "cancel"]);
+      host.dispatchEvent(pointer("lostpointercapture", 100, 100, 1100));
+      host.dispatchEvent(pointer("pointerup", 100, 100, 1200));
+      await flush();
+      expect(events).toEqual(["arm", "cancel"]);
+    },
+  );
+
+  it("cancels when the component unmounts mid-drag", async () => {
+    const { events, definition } = logged();
+    const { host } = await mount(hostFor(definition));
+    await drag(host, armed);
+    apps.splice(0).forEach((app) => app.unmount());
+    await flush();
+    expect(events).toEqual(["arm", "cancel"]);
+  });
+
+  it("still ends a drag released before its operation began", async () => {
+    const { events, definition } = logged();
+    const { host } = await mount(hostFor(definition));
+    host.dispatchEvent(pointer("pointerdown", 190, 100, 0));
+    host.dispatchEvent(pointer("pointermove", 180, 100, 100));
+    // Navigation has resolved, but the target has not mounted yet.
+    await Promise.resolve();
+    await Promise.resolve();
+    host.dispatchEvent(pointer("pointerup", 178, 100, 1000));
+    await flush();
+    expect(events).toEqual(["cancel"]);
+  });
+
+  it("finishes one drag's hooks before the next drag's", async () => {
+    const { events, definition } = logged();
+    const { host } = await mount(hostFor(definition));
+    await drag(host, armed);
+    // The first pointer-up was lost: the next press ends that drag.
+    await drag(host, armed);
+    host.dispatchEvent(pointer("pointerup", 100, 100, 2000));
+    await flush();
+    expect(events).toEqual(["arm", "cancel", "arm", "commit"]);
+  });
+
+  it("stays silent for a drag ignored while the page springs back", async () => {
+    const { events, definition } = logged();
+    const { host, scene } = await mount(hostFor(definition));
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    vi.stubGlobal("requestAnimationFrame", () => 1);
+    await drag(host, armed);
+    host.dispatchEvent(pointer("pointercancel", 100, 100, 1100));
+    await flush();
+    expect(scene.operations.value[0]).toMatchObject({ phase: "settling" });
+    await drag(host, armed);
+    host.dispatchEvent(pointer("pointerup", 100, 100, 3000));
+    await flush();
+    expect(events).toEqual(["arm", "cancel"]);
+  });
+
+  it("runs nothing when navigate() declines", async () => {
+    const { events, definition } = logged(() => null);
+    const { host } = await mount(hostFor(definition));
+    await drag(host, armed);
+    host.dispatchEvent(pointer("pointerup", 100, 100, 2000));
+    await flush();
+    expect(events).toEqual([]);
+  });
+});

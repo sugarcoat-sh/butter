@@ -21,6 +21,8 @@ import {
   slideRight,
   type OriginAction,
   type OriginFinishOptions,
+  type OriginGestureCompletionContext,
+  type OriginGestureHooks,
   type OriginOperationHandle,
 } from "../src";
 import type { SceneGraph } from "../src/scene/graph";
@@ -372,8 +374,41 @@ function stubBounds(element: HTMLElement) {
     ({ top: 0, left: 0, width: WIDTH, height: HEIGHT }) as DOMRect;
 }
 
+/** The hooks one drag ran, in order. */
+interface DragLog {
+  readonly host: HTMLElement;
+  readonly hooks: string[];
+}
+
+/**
+ * Logs every hook, and checks as it goes that a drag's hooks come after those
+ * of any earlier drag on the same element.
+ */
+function hookLog() {
+  // Each drag passes its own `start` object to all of its hooks.
+  const drags = new Map<object, DragLog>();
+  const ended = ({ hooks }: DragLog) => /commit|cancel/.test(hooks.at(-1)!);
+  const log =
+    (hook: string) =>
+    ({ start, host }: OriginGestureCompletionContext) => {
+      for (const [other, drag] of drags)
+        if (other !== start && drag.host === host)
+          expect(ended(drag), `${hook} overtook ${drag.hooks}`).toBe(true);
+      const drag = drags.get(start) ?? { host, hooks: [] };
+      drag.hooks.push(hook);
+      drags.set(start, drag);
+    };
+  const watch = <Stage extends OriginGestureHooks<Stage>>(stage: Stage) =>
+    stage
+      .onArm(log("arm"))
+      .onDisarm(log("disarm"))
+      .onCommit(log("commit"))
+      .onCancel(log("cancel"));
+  return { drags, watch };
+}
+
 /** Views whose gestures can grow, collapse, and race chains of operations. */
-function gestureWorld() {
+function gestureWorld(watch: ReturnType<typeof hookLog>["watch"]) {
   const viewsByName: Record<string, ReturnType<typeof originView>> = {};
   const slide = defineOriginChoreography({
     name: "slide",
@@ -395,55 +430,57 @@ function gestureWorld() {
     });
 
   const A = surface("A", () => [
-    gesture.to
-      .left()
-      .navigate(async () => {
+    watch(
+      gesture.to.left().navigate(async () => {
         await Promise.resolve();
         return forward(viewsByName.B!);
-      })
-      .animate(slide),
-    gesture.from
-      .left(40)
-      .to.right()
-      .navigate((context) => (context.canGoBack ? back() : null))
-      .animate(slideRight),
-    gesture.from
-      .when(({ point }) => point.localY < HEIGHT / 2)
-      .to.down({ threshold: 12 })
-      .complete(({ progress }) => progress > 0.2)
-      .navigate(() => forward(viewsByName.C!, { placement: "under" }))
-      .animate(drawerOpen),
-    gesture.from
-      .bottom("20%")
-      .to.up()
-      .navigate((context) =>
-        context.canGoBack ? back() : replace(viewsByName.A!),
-      )
-      .animate(fade),
+      }),
+    ).animate(slide),
+    watch(
+      gesture.from
+        .left(40)
+        .to.right()
+        .navigate((context) => (context.canGoBack ? back() : null)),
+    ).animate(slideRight),
+    watch(
+      gesture.from
+        .when(({ point }) => point.localY < HEIGHT / 2)
+        .to.down({ threshold: 12 })
+        .complete(({ progress }) => progress > 0.2)
+        .navigate(() => forward(viewsByName.C!, { placement: "under" })),
+    ).animate(drawerOpen),
+    watch(
+      gesture.from
+        .bottom("20%")
+        .to.up()
+        .navigate((context) =>
+          context.canGoBack ? back() : replace(viewsByName.A!),
+        ),
+    ).animate(fade),
   ]);
   const B = surface("B", () => [
-    gesture.to
-      .left({ threshold: 6 })
-      .navigate(() => forward(viewsByName.C!))
-      .animate(slide),
-    gesture.to
-      .right({ threshold: 6 })
-      .navigate((context) => (context.canGoBack ? back() : null))
-      .animate(slideRight),
+    watch(
+      gesture.to.left({ threshold: 6 }).navigate(() => forward(viewsByName.C!)),
+    ).animate(slide),
+    watch(
+      gesture.to
+        .right({ threshold: 6 })
+        .navigate((context) => (context.canGoBack ? back() : null)),
+    ).animate(slideRight),
   ]);
   const C = surface("C", () => [
-    gesture.to
-      .up({ threshold: 4 })
-      .navigate((context) =>
-        context.canGoBack ? back() : forward(viewsByName.B!),
-      )
-      .animate(drawerClose),
-    gesture.to
-      .left()
-      .navigate(() => {
+    watch(
+      gesture.to
+        .up({ threshold: 4 })
+        .navigate((context) =>
+          context.canGoBack ? back() : forward(viewsByName.B!),
+        ),
+    ).animate(drawerClose),
+    watch(
+      gesture.to.left().navigate(() => {
         throw new Error("intentional navigate failure");
-      })
-      .animate(slide),
+      }),
+    ).animate(slide),
   ]);
   viewsByName.A = originView(A, undefined, { key: "a" });
   viewsByName.B = originView(B, undefined, { key: "b" });
@@ -476,7 +513,16 @@ async function runPointers(seed: number) {
   const warn = console.warn;
   console.warn = () => {};
   try {
-    const { scene, root } = gestureWorld();
+    const { drags, watch } = hookLog();
+    const { scene, root } = gestureWorld(watch);
+    // Here only gestures begin operations; each must end with one hook.
+    const begin = scene.begin.bind(scene);
+    let begun = 0;
+    scene.begin = async (...request) => {
+      const handle = await begin(...request);
+      begun += 1;
+      return handle;
+    };
     await nextTick();
     let time = 100;
     let x = 0;
@@ -578,12 +624,26 @@ async function runPointers(seed: number) {
       1,
       `seed ${seed} after release\n${trace.slice(-40).join("\n")}`,
     );
+    for (const { hooks } of drags.values())
+      expect(hooks.join(" "), `seed ${seed}`).toMatch(
+        /^(arm disarm )*(arm )?(commit|cancel)$/,
+      );
+    expect(drags.size, `seed ${seed}: operations without hooks`).toBe(begun);
+    return [...drags.values()].map(({ hooks }) => hooks.join(" "));
   } finally {
     console.warn = warn;
   }
 }
 
 describe("gesture properties", () => {
+  const drags: string[] = [];
   for (let seed = 1; seed <= SEEDS; seed += 1)
-    it(`random pointer stream ${seed}`, () => runPointers(seed));
+    it(`random pointer stream ${seed}`, async () => {
+      drags.push(...(await runPointers(seed)));
+    });
+
+  it("covered drags ending each way", () => {
+    for (const hooks of ["commit", "cancel", "arm commit", "arm cancel"])
+      expect(drags).toContain(hooks);
+  });
 });
