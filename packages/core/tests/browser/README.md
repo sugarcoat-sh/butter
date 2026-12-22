@@ -10,8 +10,8 @@ scrolling, `pointercancel`, frame timing, and rendered styles. It checks:
 - **frame pacing** while a finger drags (p95 ≤ 20ms, ≤ 5% of frames over
   20ms) for a horizontal swipe and a scroll-edge dismiss;
 - **behaviour**: swipes over nested scrollers, native scrolling beside
-  gestures, scroll-edge dismissal, `onCommit` inside `pointerup`, and the
-  opt-in continuity warning.
+  gestures, scroll-edge dismissal, catching a page mid-push, `onCommit` inside
+  `pointerup`, and the opt-in continuity warning.
 
 From `packages/core`:
 
