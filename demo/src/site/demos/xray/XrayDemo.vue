@@ -256,11 +256,6 @@ async function toggle() {
     color 0.3s;
 }
 
-.is-3d .xr-phone :deep(.phone-home) {
-  /* Blending needs an isolated group, which would flatten the 3D stack. */
-  mix-blend-mode: normal;
-}
-
 .is-3d .xr-world :deep(.butter-node) {
   /* Parked views are hidden, not gone. X-ray shows them. */
   visibility: visible !important;
