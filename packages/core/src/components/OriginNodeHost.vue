@@ -44,7 +44,7 @@ const blurFocusWithin = () => {
     focused.blur();
 };
 
-/** Whether a live (unfinished) operation starts or ends at this node. */
+/** Whether a live operation starts or ends at this node. */
 const moving = computed(() =>
   props.scene.operations.value.some(
     ({ originKey, targetKey }) =>

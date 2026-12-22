@@ -163,6 +163,13 @@ function checkInvariants(scene: Scene, label: string, rootCount: number) {
       fail(`exposed ${node.key} is live`);
   }
 
+  // Operations leave the graph as they finish; only resting edges stay.
+  for (const { id, phase, choreography } of graph.operations.values()) {
+    if (phase === "finished") fail(`finished operation ${id} was kept`);
+    if (phase === "resting" && !choreography.persistAtRest)
+      fail(`operation ${id} rests without persistAtRest`);
+  }
+
   // Every live operation joins existing nodes; one per origin.
   const origins = new Set<string>();
   for (const operation of scene.operations.value) {

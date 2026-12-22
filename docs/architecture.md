@@ -91,7 +91,7 @@ page right by two thirds, while the target finishes at its identity position.
 The page's left third therefore remains physically visible in the final third
 of the viewport.
 
-Settled relationships are not live operations and are omitted from the public
+Settled relationships have the phase `resting`. They are not live operations and are omitted from the public
 operation diagnostics. Beginning back temporarily suspends the relationship
 and lets a reciprocal close choreography start at the same endpoints. A
 cancelled close restores the settled edge; a committed close removes the drawer

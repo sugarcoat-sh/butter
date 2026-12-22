@@ -60,6 +60,15 @@ export class OriginSceneError extends Error {
   }
 }
 
+/**
+ * Whether an operation is still undecided or moving. Resting edges are not:
+ * they stay in the graph only to keep positioning their nodes.
+ */
+export const isLive = ({
+  phase,
+}: Pick<MutableOriginOperation, "phase">): boolean =>
+  phase !== "resting" && phase !== "finished";
+
 /** Where a new operation leads, and how much of the way is already done. */
 interface ResolvedTarget {
   readonly target: SceneNodeRecord;
@@ -152,15 +161,15 @@ export class SceneGraph {
     return chain;
   }
 
-  /** The unfinished operation originated by a node, if any. */
+  /** The live operation originated by a node, if any. */
   liveOutgoingOf(nodeKey: string): MutableOriginOperation | undefined {
     const operation = this.outgoing.get(nodeKey);
-    return operation?.phase === "finished" ? undefined : operation;
+    return operation && isLive(operation) ? operation : undefined;
   }
 
   /**
    * The operation whose source effects apply to a node. Unlike
-   * {@link liveOutgoingOf}, this includes a finished, connected resting edge.
+   * {@link liveOutgoingOf}, this includes a resting edge.
    */
   presentedOutgoingOf(nodeKey: string): MutableOriginOperation | undefined {
     return this.outgoing.get(nodeKey);
@@ -260,10 +269,10 @@ export class SceneGraph {
     return operation;
   }
 
-  /** Apply interactive progress to an unfinished operation. */
+  /** Apply interactive progress to a live operation. */
   update(id: number, progress: number, velocity: number): void {
     const operation = this.operations.get(id);
-    if (!operation || operation.phase === "finished") return;
+    if (!operation || !isLive(operation)) return;
     operation.progress = clamp01(progress);
     operation.overshoot = progress - operation.progress;
     operation.velocity = velocity;
@@ -290,14 +299,13 @@ export class SceneGraph {
       operation.overshoot = 0;
       operation.velocity = 0;
       origin.state = "exposed";
-      this.conclude(operation, true);
+      this.conclude(operation, true, "resting");
       this.activate(target);
       return;
     }
 
     this.transferPosition(origin, target);
     this.detach(operation);
-    this.suspendedEdges.delete(operation.id);
 
     if (operation.history === "push") {
       origin.incomingOperationId = undefined;
@@ -333,7 +341,6 @@ export class SceneGraph {
     const suspendedEdge = this.suspendedEdges.get(id);
     const retained = origin ? this.retainedKeys(origin) : new Set<string>();
     this.detach(operation);
-    this.suspendedEdges.delete(id);
 
     if (suspendedEdge && origin && entry && current === entry) {
       // Put the retained page back into its former position, then reconnect
@@ -412,15 +419,15 @@ export class SceneGraph {
         );
       // A push 70% of the way in is a back with 30% already done.
       startProgress = 1 - incoming.progress;
-      if (incoming.phase !== "finished") this.commit(incoming.id);
+      if (isLive(incoming)) this.commit(incoming.id);
 
-      const resting = this.operations.get(incoming.id);
-      if (resting?.phase === "finished" && resting.choreography.persistAtRest) {
+      // Committing removed the edge, unless it rests connected.
+      if (this.operations.has(incoming.id)) {
         // Re-root A→page→drawer as A→drawer before adding drawer→page.
-        this.detach(resting);
+        this.detach(incoming);
         this.transferPosition(target, origin);
         target.incomingOperationId = undefined;
-        suspendedEdge = resting;
+        suspendedEdge = incoming;
       }
     }
 
@@ -471,8 +478,7 @@ export class SceneGraph {
    * edge (an open drawer, say) stays exposed rather than becoming active.
    */
   private activate(node: SceneNodeRecord): void {
-    const resting = this.presentedOutgoingOf(node.key);
-    if (resting?.phase === "finished") {
+    if (this.presentedOutgoingOf(node.key)?.phase === "resting") {
       node.state = "exposed";
       return;
     }
@@ -488,8 +494,7 @@ export class SceneGraph {
     if (node.state === "parked" || node.state === "exposed") return;
     const incoming = this.incomingOf(node);
     node.state =
-      (incoming && incoming.phase !== "finished") ||
-      this.liveOutgoingOf(node.key)
+      (incoming && isLive(incoming)) || this.liveOutgoingOf(node.key)
         ? "transitioning"
         : "active";
   }
@@ -553,17 +558,23 @@ export class SceneGraph {
 
   private detach(operation: MutableOriginOperation): void {
     this.operations.delete(operation.id);
+    this.suspendedEdges.delete(operation.id);
     if (this.outgoing.get(operation.originKey)?.id === operation.id)
       this.outgoing.delete(operation.originKey);
   }
 
-  /** Fix an operation's final outcome and report it, once. */
+  /**
+   * Fix an operation's final outcome and report it. A resting edge reported
+   * its commit already, so ending it later only changes its phase.
+   */
   private conclude(
     operation: MutableOriginOperation,
     committed: boolean,
+    phase: "resting" | "finished" = "finished",
   ): void {
-    if (operation.phase === "finished") return;
-    operation.phase = "finished";
+    const live = isLive(operation);
+    operation.phase = phase;
+    if (!live) return;
     operation.intent = committed ? "commit" : "cancel";
     this.onFinished(operation, committed);
   }
@@ -599,7 +610,7 @@ export class SceneGraph {
    * were cancelled.
    */
   private discardOutgoing(nodeKey: string, visited = new Set<string>()): void {
-    // Includes a finished resting edge: an open drawer closes with its page.
+    // Includes a resting edge: an open drawer closes with its page.
     const operation = this.outgoing.get(nodeKey);
     if (!operation) return;
     if (operation.history === "back") return this.cancel(operation.id);

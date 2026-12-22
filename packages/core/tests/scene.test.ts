@@ -526,6 +526,35 @@ describe("origin-relative scene graph", () => {
     expect(scene.styleForNode(pageKey).transform).toBe("none");
   });
 
+  it("reports a connected push at rest as resting", async () => {
+    const phases: string[] = [];
+    const scene = createOriginScene({
+      initial: originView(component("Page"), undefined, { key: "page" }),
+    });
+    const pageKey = scene.nodes.value[0]!.key;
+    const open = await scene.begin(
+      pageKey,
+      forward(
+        originView(component("Drawer")),
+        defineOriginChoreography({
+          persistAtRest: true,
+          effects: ({ phase, progress }) => {
+            phases.push(phase);
+            return { source: { transform: `translateX(${progress}px)` } };
+          },
+        }),
+      ),
+    );
+    await open.finish({ commit: true, animate: false });
+    expect(scene.styleForNode(pageKey).transform).toBe("translateX(1px)");
+    expect(phases.at(-1)).toBe("resting");
+
+    // Its handle no longer moves it, and still reports how it ended.
+    open.update(0.2);
+    expect(scene.styleForNode(pageKey).transform).toBe("translateX(1px)");
+    await expect(open.finish({ commit: false })).resolves.toBe(true);
+  });
+
   it("hands an immediate back gesture from a settling push to the same instances", async () => {
     const x = originView(component("X"), undefined, { key: "x" });
     const y = originView(component("Y"), undefined, { key: "y" });

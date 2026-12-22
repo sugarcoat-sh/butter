@@ -990,7 +990,7 @@ Node-local action context:
 | ------------ | ------------------------------------------------------ |
 | `progress`   | Normalized `0..1` progress                             |
 | `velocity`   | Normalized progress units per second                   |
-| `phase`      | `preparing`, `interactive`, `settling`, or `finished`  |
+| `phase`      | `preparing`, `interactive`, `settling`, or `resting`   |
 | `intent`     | `undecided`, `commit`, or `cancel`                     |
 | `originRect` | Origin bounds captured before target mounting\*        |
 | `targetRect` | Target bounds measured after mounting\*                |
@@ -1020,7 +1020,9 @@ choreography sets `measure: false`.
   history, and incoming edge.
 - `OriginSceneNodeState`: `active`, `transitioning`, `exposed`, or `parked`.
 - `OriginOperation`: read-only live edge state.
-- `OriginOperationPhase`: operation lifecycle phase.
+- `OriginOperationPhase`: operation lifecycle phase: `preparing`,
+  `interactive`, `settling`, then `finished`, or `resting` for a committed
+  `persistAtRest` push whose effects stay connected.
 - `OriginOperationIntent`: selected operation outcome.
 - `OriginRect`: top, left, width, and height.
 

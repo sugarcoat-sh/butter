@@ -18,7 +18,7 @@ import {
 } from "../shared";
 import { composeNodeStyle } from "./compositor";
 import { SceneDiagnostics } from "./diagnostics";
-import { SceneGraph, type SceneNodeRecord } from "./graph";
+import { isLive, SceneGraph, type SceneNodeRecord } from "./graph";
 import { runSpring } from "./spring";
 import type {
   CreateOriginSceneOptions,
@@ -154,9 +154,7 @@ class Scene implements OriginScene {
       [...this.graph.nodes.values()].map((node) => this.snapshotOf(node)),
     );
     this.operations = computed(() =>
-      [...this.graph.operations.values()].filter(
-        (operation) => operation.phase !== "finished",
-      ),
+      [...this.graph.operations.values()].filter(isLive),
     );
   }
 
@@ -200,7 +198,8 @@ class Scene implements OriginScene {
     // buffer pointer progress while this short preparation step is pending.
     await nextTick();
     if (measures) operation.targetRect = this.measure(targetKey);
-    operation.phase = "interactive";
+    // Unless its nodes went away while the target mounted.
+    if (operation.phase === "preparing") operation.phase = "interactive";
     began?.(operation);
     return new OperationHandle(this, operation, targetKey);
   }
@@ -225,7 +224,7 @@ class Scene implements OriginScene {
     options: OriginFinishOptions = {},
   ): Promise<boolean> {
     const settlement = this.settlementOf(operation);
-    if (operation.phase !== "finished")
+    if (isLive(operation))
       this.release(operation, settlement, options).catch(settlement.reject);
     return settlement.promise;
   }

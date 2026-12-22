@@ -13,10 +13,12 @@ import { clamp01, type OriginRect } from "./shared";
  * - `preparing`: the target has been added and Vue is mounting it.
  * - `interactive`: progress may be controlled by a gesture or application.
  * - `settling`: the commit/cancel decision is fixed and the spring is running.
+ * - `resting`: committed, with its progress-`1` effects still connected
+ *   because the choreography sets `persistAtRest`.
  * - `finished`: the graph rewrite or cancellation cleanup has completed.
  */
 export type OriginOperationPhase =
-  "preparing" | "interactive" | "settling" | "finished";
+  "preparing" | "interactive" | "settling" | "resting" | "finished";
 
 /**
  * The outcome selected for an operation.
