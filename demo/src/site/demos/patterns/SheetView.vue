@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { OriginGesture, back, gesture, useOrigin } from "@sugarcoat.sh/butter";
+import type { Bag } from "../kit/bag";
 import { pastries, price } from "../kit/data";
 import { haptic } from "../kit/nav";
 import { sheetDown } from "./choreo";
 
+defineProps<{ bag: Bag }>();
 const origin = useOrigin();
 const list = ref<HTMLElement | null>(null);
 
@@ -29,12 +31,6 @@ function checkout() {
   haptic(14);
   setTimeout(close, 900);
 }
-const bag = [
-  { item: pastries[0]!, quantity: 2 },
-  { item: pastries[1]!, quantity: 1 },
-  { item: pastries[3]!, quantity: 1 },
-];
-const quantities = ref(bag.map((line) => line.quantity));
 </script>
 
 <template>
@@ -54,7 +50,7 @@ const quantities = ref(bag.map((line) => line.quantity));
         </div>
       </div>
       <div ref="list" class="sheet-list">
-        <div v-for="(line, index) in bag" :key="line.item.id" class="row">
+        <div v-for="line in bag.lines" :key="line.item.id" class="row">
           <span class="photo" :style="{ '--hue': line.item.hue }">
             <span class="photo-emoji">{{ line.item.emoji }}</span>
           </span>
@@ -66,16 +62,12 @@ const quantities = ref(bag.map((line) => line.quantity));
             <button
               type="button"
               aria-label="Fewer"
-              @click="quantities[index] = Math.max(0, quantities[index]! - 1)"
+              @click="line.quantity = Math.max(0, line.quantity - 1)"
             >
               −
             </button>
-            <output>{{ quantities[index] }}</output>
-            <button
-              type="button"
-              aria-label="More"
-              @click="quantities[index]!++"
-            >
+            <output>{{ line.quantity }}</output>
+            <button type="button" aria-label="More" @click="line.quantity++">
               +
             </button>
           </span>
@@ -114,7 +106,7 @@ const quantities = ref(bag.map((line) => line.quantity));
             >
               <path d="m5 12.5 4.5 4.5L19 7.5" />
             </svg>
-            {{ placed ? "Order placed" : "Checkout · $14.50" }}
+            {{ placed ? "Order placed" : `Checkout · ${price(bag.total)}` }}
           </span>
         </button>
       </div>

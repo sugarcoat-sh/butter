@@ -1,4 +1,5 @@
 import { originView } from "@sugarcoat.sh/butter";
+import { createBag } from "../kit/bag";
 import BagScreen from "./BagScreen.vue";
 import ConfirmScreen from "./ConfirmScreen.vue";
 import PaymentScreen from "./PaymentScreen.vue";
@@ -13,9 +14,5 @@ export const confirmView = () =>
     name: "Confirmation",
   });
 
-export const bag = [
-  { id: 0, quantity: 2 },
-  { id: 1, quantity: 1 },
-  { id: 3, quantity: 1 },
-];
-export const TOTAL = "$14.50";
+/** One order for all three screens; nothing in this demo changes it. */
+export const bag = createBag();
