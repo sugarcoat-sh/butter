@@ -152,6 +152,27 @@ const log = (page) => page.evaluate(() => window.log.slice());
   );
   await t.page.close();
 }
+// 3a. Outside the list nothing scrolls, so a pull there always dismisses,
+// except from a text field that does not allow it.
+for (const [name, x, shouldClose] of [
+  ["header", 350, true],
+  ["text field", 60, false],
+  ["text field that allows it", 210, true],
+]) {
+  const t = await open();
+  await drag(t, [340, 400], [60, 405]);
+  await drag(t, [200, 700], [200, 300]);
+  const top = await t.page.evaluate(() => window.scrollTopOf("#detail-list"));
+  await drag(t, [x, 30], [x, 500]);
+  const s = await states(t.page);
+  check(
+    `list scrolled: pulling the ${name} ${shouldClose ? "dismisses" : "does nothing"}`,
+    top > 100 &&
+      s === (shouldClose ? "root:active" : "root:parked detail:active"),
+    `scrollTop=${top} ${s}`,
+  );
+  await t.page.close();
+}
 // 3b. At the top, an upward drag still scrolls the list.
 {
   const t = await open();

@@ -244,6 +244,37 @@ describe("stuck gestures", () => {
   });
 });
 
+describe("where a gesture may not start", () => {
+  const definition = gesture.to.left().navigate(toTarget).animate(motion);
+
+  it.each([
+    [`<input data-target>`, false],
+    [`<select data-target></select>`, false],
+    [`<p data-origin-gesture="ignore"><b data-target></b></p>`, false],
+    [`<input data-target data-origin-gesture="allow">`, true],
+    [`<p data-origin-gesture="allow"><input data-target></p>`, true],
+    [
+      `<p data-origin-gesture="ignore"><input data-target data-origin-gesture="allow"></p>`,
+      true,
+    ],
+    [
+      `<p data-origin-gesture="allow"><i data-origin-gesture="ignore"><b data-target></b></i></p>`,
+      false,
+    ],
+  ])("%s starts one: %s", async (html, starts) => {
+    const Root = defineComponent({
+      setup: () => () =>
+        h(OriginGesture, { id: "host", gesture: definition, innerHTML: html }),
+    });
+    const { scene, host } = await mount(Root);
+    const target = host.querySelector("[data-target]")!;
+    target.dispatchEvent(pointer("pointerdown", 180, 0));
+    target.dispatchEvent(pointer("pointermove", 120, 100));
+    await flush();
+    expect(scene.operations.value).toHaveLength(starts ? 1 : 0);
+  });
+});
+
 describe("failure warnings", () => {
   it("warns when navigate() throws, without touching the scene", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

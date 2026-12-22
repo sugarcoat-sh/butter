@@ -58,8 +58,16 @@ const Detail = defineComponent({
         }),
       );
     return () =>
-      h(OriginGesture, { gesture: dismiss, class: "page", id: "detail" }, () =>
-        h("div", { class: "list", id: "detail-list", ref: list }, rows(40)),
+      h(
+        OriginGesture,
+        { gesture: dismiss, class: "page", id: "detail" },
+        () => [
+          h("header", [
+            h("input", { id: "refuses" }),
+            h("input", { id: "allows", "data-origin-gesture": "allow" }),
+          ]),
+          h("div", { class: "list", id: "detail-list", ref: list }, rows(40)),
+        ],
       );
   },
 });

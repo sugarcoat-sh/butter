@@ -26,14 +26,20 @@ import type {
  * turns one host's pointer events into a scene operation.
  */
 
-const IGNORED_TARGETS =
-  '[data-origin-gesture="ignore"], input, textarea, select, option, [contenteditable="true"]';
+const FORM_CONTROLS =
+  'input, textarea, select, option, [contenteditable="true"]';
 
-/** Form controls and opted-out subtrees never start gestures. */
+/**
+ * The nearest `data-origin-gesture` decides whether a gesture may start on
+ * `target`: `"ignore"` or `"allow"`. Without one, only form controls refuse.
+ */
 export const isIgnoredTarget = (target: EventTarget | null): boolean => {
-  return (
-    !(target instanceof Element) || Boolean(target.closest(IGNORED_TARGETS))
-  );
+  if (!(target instanceof Element)) return true;
+  const mark = target
+    .closest("[data-origin-gesture]")
+    ?.getAttribute("data-origin-gesture");
+  if (mark === "allow") return false;
+  return mark === "ignore" || target.closest(FORM_CONTROLS) !== null;
 };
 
 /** Whether a pointer-down satisfies a definition's start policy. */
