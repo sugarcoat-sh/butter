@@ -235,6 +235,49 @@ const log = (page) => page.evaluate(() => window.log.slice());
   }
 }
 
+// 5b. A mouse let go while still moving. Chromium on macOS can report a move
+// with no button held before the release, which ends the pointer capture.
+{
+  const flick = [3, 7, 12, 14, 12, 12, 9];
+  const traces = [
+    ["flick", flick, 8, false, true],
+    ["flick, button up before the release", flick, 8, true, true],
+    ["slow short drag, button up before the release", flick, 90, true, false],
+  ];
+  for (const [name, steps, stepMs, buttonUpFirst, shouldOpen] of traces) {
+    const t = await open();
+    let x = 330;
+    const send = (type, held) =>
+      t.cdp.send("Input.dispatchMouseEvent", {
+        type,
+        x,
+        y: 400,
+        button: type === "mouseMoved" && !held ? "none" : "left",
+        buttons: held ? 1 : 0,
+        clickCount: type === "mouseMoved" ? 0 : 1,
+      });
+    await send("mousePressed", true);
+    for (const dx of steps) {
+      x -= dx;
+      await send("mouseMoved", true);
+      await t.page.waitForTimeout(stepMs);
+    }
+    if (buttonUpFirst) {
+      x -= 2;
+      await send("mouseMoved", false);
+    }
+    await send("mouseReleased", false);
+    await t.page.waitForTimeout(800);
+    const opened = (await states(t.page)) === "root:parked detail:active";
+    check(
+      `mouse: ${name} ${shouldOpen ? "opens" : "stays"}`,
+      opened === shouldOpen,
+      opened ? "opened" : "stayed",
+    );
+    await t.page.close();
+  }
+}
+
 // 6. Frame pacing while a finger drags: no dropped frames from blocking
 // touch handling. Regressions measured p95 ≈ 28ms and ~30% of frames > 20ms.
 async function pacing(query, setup, from, to) {

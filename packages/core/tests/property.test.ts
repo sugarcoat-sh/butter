@@ -594,7 +594,11 @@ async function runPointers(seed: number) {
         dispatch("pointerup", { clientX: x, clientY: y, pointerId });
       } else if (roll < 0.85) {
         dispatch(r.pick(["pointercancel", "lostpointercapture"]), {
+          clientX: x,
+          clientY: y,
           pointerId,
+          // Sometimes a mouse let go while still moving.
+          ...(r.chance(0.5) && { button: -1, buttons: 0 }),
         });
       } else {
         trace.push("frames");
