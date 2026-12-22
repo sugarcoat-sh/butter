@@ -79,7 +79,7 @@ async function mount(definition: OriginGestureDefinition) {
   return { scene, host };
 }
 
-/** Swipe left by `distance` px, slowly enough that velocity cannot commit. */
+/** Swipe left by `distance` px and rest, so velocity does not decide. */
 async function swipe(host: HTMLElement, distance: number, log: string[]) {
   host.dispatchEvent(pointer("pointerdown", 190, 0));
   host.dispatchEvent(pointer("pointermove", 180, 500));
@@ -87,7 +87,7 @@ async function swipe(host: HTMLElement, distance: number, log: string[]) {
   log.push("recognized");
   host.dispatchEvent(pointer("pointermove", 190 - distance, 1000));
   await flush();
-  host.dispatchEvent(pointer("pointerup", 190 - distance, 1000));
+  host.dispatchEvent(pointer("pointerup", 190 - distance, 1200));
   await flush();
   log.push("released");
 }

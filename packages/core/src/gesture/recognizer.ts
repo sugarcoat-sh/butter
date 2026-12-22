@@ -103,6 +103,9 @@ interface PointerSession {
  * 4. **cancel**: pointer-cancel, lost pointer capture, a new primary
  *    pointer-down, or disposal closes the session and cancels its operation.
  *
+ * Once an operation has begun, 3 and 4 both end by running either the commit
+ * or the cancel hooks. No hook of that session runs after them.
+ *
  * Navigation and `begin()` are asynchronous. Each continuation checks that
  * its session is still current, so a stale resolution never creates or
  * updates an orphan operation.
@@ -265,14 +268,12 @@ export class GestureRecognizer {
     const handle = session.handle ?? (await session.operation);
     if (!handle) return;
     GestureRecognizer.follow(session, handle);
-    const { completion, commitHandlers } = session.definition;
+    const { completion } = session.definition;
     const context = GestureRecognizer.contextOf(session, handle);
-    // finish() fixes the outcome synchronously, before the spring settles.
     const settled = handle.finish(
       completion && { commit: completion(context) },
     );
-    if (handle.intent === "commit")
-      GestureRecognizer.notify(commitHandlers, context);
+    GestureRecognizer.notifyEnd(session, handle, context);
     await settled;
   }
 
@@ -297,8 +298,12 @@ export class GestureRecognizer {
     const session = this.session;
     this.session = null;
     if (!session?.captured) return;
-    const handle = session.operation ? await session.operation : null;
-    await handle?.cancel();
+    const handle = session.handle ?? (await session.operation);
+    if (!handle) return;
+    const context = GestureRecognizer.contextOf(session, handle);
+    const settled = handle.cancel();
+    GestureRecognizer.notifyEnd(session, handle, context);
+    await settled;
   }
 
   /** Move the operation with the pointer, from where it began. */
@@ -307,6 +312,24 @@ export class GestureRecognizer {
     handle: OriginOperationHandle,
   ) {
     handle.update(handle.startProgress + tracker.rawProgress, tracker.velocity);
+  }
+
+  /**
+   * Fire `.onCommit()` or `.onCancel()`. Finishing an operation fixes its
+   * outcome synchronously, so this runs at release, before the page settles
+   * and before any later drag can begin.
+   */
+  private static notifyEnd(
+    { definition }: PointerSession,
+    handle: OriginOperationHandle,
+    context: OriginGestureCompletionContext,
+  ) {
+    GestureRecognizer.notify(
+      handle.intent === "commit"
+        ? definition.commitHandlers
+        : definition.cancelHandlers,
+      context,
+    );
   }
 
   /** Fire `.onArm()` / `.onDisarm()` when the release decision would flip. */

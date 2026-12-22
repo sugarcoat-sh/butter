@@ -147,7 +147,7 @@ export type OriginGestureProgressDistance =
       readonly bounds: OriginRect;
     }) => number);
 
-/** Values available when a custom `.complete()` policy runs on pointer-up. */
+/** Values passed to a `.complete()` policy and to the gesture's hooks. */
 export interface OriginGestureCompletionContext {
   /** Component instance that originated the gesture. */
   readonly origin: OriginContext;
@@ -170,7 +170,7 @@ export interface OriginGestureCompletionContext {
   readonly crossDistance: number;
   /** Elapsed time since pointer-down in milliseconds. */
   readonly duration: number;
-  /** Native pointer-up event that ended the interaction. */
+  /** The drag's latest pointer event: the pointer-up when it is a release. */
   readonly event: PointerEvent;
   /** Element carrying the gesture's pointer handlers. */
   readonly host: HTMLElement;
@@ -178,7 +178,7 @@ export interface OriginGestureCompletionContext {
   readonly bounds: OriginRect;
   /** Pointer position captured at pointer-down. */
   readonly start: OriginGesturePoint;
-  /** Pointer position at release. */
+  /** Pointer position in `event`. */
   readonly current: OriginGesturePoint;
 }
 
@@ -233,15 +233,17 @@ export interface OriginGestureDefinition {
   readonly armHandlers: readonly OriginGestureCommitHandler[];
   /** Handlers run when a drag stops qualifying to commit. */
   readonly disarmHandlers: readonly OriginGestureCommitHandler[];
+  /** Handlers run when a drag ends without committing. See `.onCancel()`. */
+  readonly cancelHandlers: readonly OriginGestureCommitHandler[];
 }
 
 /**
- * Side effect run when a released gesture commits, such as haptic feedback.
+ * Side effect of a gesture, such as haptic feedback, run by one of the
+ * {@link OriginGestureHooks}.
  *
- * It runs once, synchronously at release, after the commit decision and
- * before the settling animation. It receives the same context as a
- * `.complete()` predicate. Errors are reported without interrupting the
- * operation.
+ * It runs synchronously, inside the pointer event whenever the operation has
+ * already begun. It receives the same context as a `.complete()` predicate.
+ * Errors are reported without interrupting the operation.
  */
 export type OriginGestureCommitHandler = (
   context: OriginGestureCompletionContext,
@@ -251,17 +253,33 @@ export type OriginGestureCommitHandler = (
  * Side effects available at every builder stage after the direction. Each
  * returns the same stage, so they fit anywhere in the chain and accumulate in
  * order.
+ *
+ * While dragging, `onArm` and `onDisarm` alternate, starting with `onArm`. The
+ * drag then ends with exactly one `onCommit` or `onCancel`, and nothing runs
+ * after it, so undo there whatever the others did. A drag that begins no
+ * operation, because `.navigate()` declined, runs none of them.
  */
 export interface OriginGestureHooks<Stage> {
-  /** Run `handler` when a release commits. */
-  onCommit(handler: OriginGestureCommitHandler): Stage;
   /**
    * Run `handler` during a drag when releasing would start to commit, for
    * example for a "release now" haptic. See `.onArm()` in the API reference.
    */
   onArm(handler: OriginGestureCommitHandler): Stage;
-  /** Run `handler` during a drag when releasing would no longer commit. */
+  /**
+   * Run `handler` during a drag when releasing would no longer commit. It does
+   * not run at release: see `onCancel`.
+   */
   onDisarm(handler: OriginGestureCommitHandler): Stage;
+  /**
+   * Run `handler` once when the drag ends and commits. A quick flick commits
+   * without `onArm` having run.
+   */
+  onCommit(handler: OriginGestureCommitHandler): Stage;
+  /**
+   * Run `handler` once when the drag ends without committing: released too
+   * early, flicked back, or interrupted by the browser or by unmounting.
+   */
+  onCancel(handler: OriginGestureCommitHandler): Stage;
 }
 
 /** Direction-selection stage shared by `gesture.to` and `.from.*().to`. */

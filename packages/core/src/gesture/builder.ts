@@ -23,8 +23,8 @@ import type {
 /*
  * Immutable fluent builder. Each stage is a frozen object holding the choices
  * made so far in a frozen draft; the final `.animate()` produces a frozen
- * definition. `.onCommit()` is available at every stage after the direction
- * and returns the same stage with the handler appended.
+ * definition. The hooks, such as `.onCommit()`, are available at every stage
+ * after the direction and return the same stage with the handler appended.
  *
  *   gesture[.from.<start>].to.<direction>()[.complete()].navigate().animate()
  */
@@ -38,13 +38,15 @@ interface GestureDraft {
   readonly commitHandlers: readonly OriginGestureCommitHandler[];
   readonly armHandlers: readonly OriginGestureCommitHandler[];
   readonly disarmHandlers: readonly OriginGestureCommitHandler[];
+  readonly cancelHandlers: readonly OriginGestureCommitHandler[];
 }
 
-type HandlerList = "commitHandlers" | "armHandlers" | "disarmHandlers";
+type HandlerList =
+  "commitHandlers" | "armHandlers" | "disarmHandlers" | "cancelHandlers";
 
 /**
- * `.onCommit()`, `.onArm()`, and `.onDisarm()` for a stage: each rebuilds the
- * same stage from the draft with the handler appended.
+ * `.onArm()`, `.onDisarm()`, `.onCommit()`, and `.onCancel()` for a stage: each
+ * rebuilds the same stage from the draft with the handler appended.
  */
 function hookMethods<Draft extends GestureDraft, Stage>(
   draft: Draft,
@@ -58,9 +60,10 @@ function hookMethods<Draft extends GestureDraft, Stage>(
       }),
     );
   return {
-    onCommit: append("commitHandlers"),
     onArm: append("armHandlers"),
     onDisarm: append("disarmHandlers"),
+    onCommit: append("commitHandlers"),
+    onCancel: append("cancelHandlers"),
   };
 }
 
@@ -80,6 +83,7 @@ function navigationStage(
         commitHandlers: draft.commitHandlers,
         armHandlers: draft.armHandlers,
         disarmHandlers: draft.disarmHandlers,
+        cancelHandlers: draft.cancelHandlers,
       }),
     ...hookMethods(draft, navigationStage),
   });
@@ -117,6 +121,7 @@ function toStage(start: OriginGestureStart): OriginGestureToBuilder {
           commitHandlers: Object.freeze([]),
           armHandlers: Object.freeze([]),
           disarmHandlers: Object.freeze([]),
+          cancelHandlers: Object.freeze([]),
         }),
       );
   return Object.freeze({

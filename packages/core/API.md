@@ -437,7 +437,7 @@ The stages have distinct responsibilities:
 | `.to.*`                | Required movement direction and intent-recognition options |
 | `.complete(predicate)` | Optional release commit/cancel decision                    |
 | `.navigate(factory)`   | Required target and retained-history intent                |
-| `.onCommit(handler)`   | Optional side effect when a release commits                |
+| `.onArm(handler)` etc. | Optional side effects of the drag and of how it ended      |
 | `.animate(routine)`    | Required source/target/frame choreography                  |
 
 The builder is persistent and immutable. Reusing an earlier stage cannot
@@ -500,21 +500,46 @@ velocity, directed pixel distance, cross-axis distance, duration, pointer-up
 event, host, bounds, and start/current points. Completion predicates are
 synchronous because they select operation intent at release.
 
-`.onCommit(handler)` is available at every stage after `.to.*`, returns the
-same stage, and may be called more than once; handlers run in order. A handler
-runs once, synchronously at release, after the operation commits and before
-the settling animation, and receives the same context as `.complete()`. It
-never runs for a cancelled release. A throwing handler is reported as an
-uncaught error without stopping later handlers or the operation. It is the
-place for haptic feedback:
+Four hooks run side effects, such as haptic feedback or a "release now" label:
+
+| Hook                 | Runs                                                   |
+| -------------------- | ------------------------------------------------------ |
+| `.onArm(handler)`    | During the drag, when releasing would start to commit  |
+| `.onDisarm(handler)` | During the drag, when releasing would no longer commit |
+| `.onCommit(handler)` | Once, when the drag ends and commits                   |
+| `.onCancel(handler)` | Once, when the drag ends any other way                 |
+
+Their order is fixed. `onArm` and `onDisarm` alternate while dragging, starting
+with `onArm`. Then the drag ends with exactly one `onCommit` or `onCancel`, and
+none of its hooks run after that:
+
+- `onDisarm` does not run at release. Undo in `onCommit` and `onCancel` whatever
+  you showed during the drag.
+- A quick flick commits without `onArm` having run.
+- `onCancel` covers releasing too early, flicking back, and interruptions: the
+  browser taking the touch, lost pointer capture, or unmounting.
+- A drag that begins no operation, because `.navigate()` returned `null`, failed,
+  or lost a race on the same origin, runs none of them.
 
 ```ts
+const cue = ref<string | null>(null);
+const clear = () => (cue.value = null);
+
 const openProfile = gesture.to
   .left()
   .navigate(() => forward(originView(ProfileView)))
-  .onCommit(() => navigator.vibrate?.(10))
+  .onArm(() => (cue.value = "Let go to open"))
+  .onDisarm(() => (cue.value = "Keep pulling"))
+  .onCommit(clear)
+  .onCancel(clear)
   .animate(slideLeft);
 ```
+
+Hooks are available at every stage after `.to.*`, return the same stage, and may
+be called more than once; handlers run in order. They receive the same context
+as `.complete()`. `onCommit` and `onCancel` run synchronously at release, before
+the settling animation. A throwing handler is reported as an uncaught error
+without stopping later handlers or the operation.
 
 Handlers run inside the `pointerup` event whenever the operation has already
 begun, which is the usual case, so APIs that need the user's gesture (iOS
@@ -524,12 +549,9 @@ The method is named `onCommit` rather than `then` so builder stages never
 become promise-like "thenables" when awaited or returned from an async
 function.
 
-`.onArm(handler)` and `.onDisarm(handler)` follow the same rules and run during
-the drag: `onArm` when releasing would start to commit, `onDisarm` when it no
-longer would. Use them for a "release now" cue or haptic. Arming follows
-distance (`commitThreshold`) because velocity changes too quickly to
-drive a cue without flickering; when the definition has a `.complete()`
-predicate, that predicate decides arming instead.
+Arming follows distance (`commitThreshold`) because velocity changes too quickly
+to drive a cue without flickering; when the definition has a `.complete()`
+predicate, that predicate decides arming instead. For haptics:
 
 ```ts
 gesture.to
@@ -595,7 +617,8 @@ divided by the gesture's `distance` (by default the host's width or height).
 Past either end, the excess reaches choreographies as `overshoot`. Release
 velocity is normalized by the same distance and measured as the trend of the
 last 100ms of samples, so uneven touch timing does not distort it and a
-pointer held still before release has no flick.
+pointer held still before release has no flick. A flick that follows a pause
+counts like any other.
 
 An asynchronous navigation factory is supported. If it resolves after the
 pointer was released or cancelled, the stale result is discarded.
@@ -943,7 +966,8 @@ internal action.
   and `progressFrom`.
 - `OriginGestureProgressAnchor`: `"recognition"` or `"pointerdown"`.
 - `OriginGestureBinding`: the props `useOriginGesture()` returns.
-- `OriginGestureHooks`: `.onCommit()`, `.onArm()`, and `.onDisarm()`, shared by
+- `OriginGestureHooks`: `.onArm()`, `.onDisarm()`, `.onCommit()`, and
+  `.onCancel()`, shared by
   every builder stage after the direction.
 - `OriginGestureSurfaceProps`: shared host tag and completed definition list.
 - `MaybeOriginNavigationIntent`: synchronous or asynchronous nullable
@@ -1149,7 +1173,7 @@ browser and warns once per choreography object per scene.
 
 ### Haptics
 
-`onArm`, `onDisarm`, and `onCommit` run inside the pointer event, which is
+`onArm`, `onDisarm`, `onCommit`, and `onCancel` run inside the pointer event, which is
 where platforms allow feedback:
 
 - **Android, Chrome**: `navigator.vibrate(10)`.
