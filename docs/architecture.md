@@ -1,7 +1,7 @@
 # Architecture
 
 This describes the internal model of `@sugarcoat.sh/butter`. The source lives in
-`packages/core/src`; the interactive playground lives in `demo/`.
+`packages/core/src`; the website and interactive playground live in `demo/`.
 
 ## State model
 

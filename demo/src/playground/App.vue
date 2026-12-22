@@ -24,7 +24,7 @@ function reset() {
 <template>
   <div class="app">
     <header class="app-header">
-      <h1>Butter <span>Playground</span></h1>
+      <h1><a class="app-home" href="../">Butter</a> <span>Playground</span></h1>
       <a href="https://www.npmjs.com/package/@sugarcoat.sh/butter"
         >@sugarcoat.sh/butter</a
       >

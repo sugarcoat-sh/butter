@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { GestureRegion } from "../playground/config";
-import { config } from "../playground/store";
+import type { GestureRegion } from "../model/config";
+import { config } from "../model/store";
 import ChoiceField from "./fields/ChoiceField.vue";
 import RangeField from "./fields/RangeField.vue";
 import ToggleField from "./fields/ToggleField.vue";

@@ -87,6 +87,12 @@ button {
   font-weight: 650;
 }
 
+.app-header h1 .app-home {
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+}
+
 .app-header h1 span {
   color: var(--muted);
   font-weight: 450;

@@ -1,0 +1,665 @@
+/* ---------------------------------------------------------------------------
+ * Pattern demos inside the phone (sheet, drawer, zoom, checkout).
+ * Gesture hosts get an inline 100% size from Butter; the few that are
+ * smaller than their screen override it here.
+ * ------------------------------------------------------------------------- */
+
+.pattern-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.pattern-root > .app {
+  width: 100%;
+  height: 100%;
+}
+
+/* Static corner radius: hidden by the phone's own corners at rest, visible
+   only once a node is scaled back. Nothing is repainted per frame. */
+.pattern-phone .butter-node {
+  border-radius: 40px;
+}
+
+/* Sheet --------------------------------------------------------------------- */
+
+.bag-bar {
+  position: absolute;
+  right: 14px;
+  bottom: calc(var(--safe-bottom, 0px) + 6px);
+  left: 14px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: auto !important;
+  height: 62px !important;
+  padding: 0 18px 0 12px;
+  border: 0;
+  border-radius: 20px;
+  background: #1c1712;
+  color: #fff;
+  font-family:
+    -apple-system, "SF Pro Text", system-ui, "Geist Variable", sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: 0 16px 40px -12px rgb(40 20 0 / 0.55);
+  cursor: grab;
+}
+
+.bag-grip {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 34px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.3);
+  transform: translateX(-50%);
+}
+
+.bag-count {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--butter);
+  color: #1c1712;
+  font-size: 15px;
+}
+
+.bag-label {
+  flex: 1;
+  text-align: left;
+}
+
+.bag-total {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  font-family:
+    -apple-system, "SF Pro Text", system-ui, "Geist Variable", sans-serif;
+  color: #1c1712;
+  letter-spacing: -0.01em;
+}
+
+.sheet-backdrop {
+  flex: none;
+  height: calc(var(--safe-top, 0px) + 6px);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sheet-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 24px 24px 0 0;
+  background: #fbf8f3;
+  box-shadow: 0 -10px 40px rgb(0 0 0 / 0.25);
+}
+
+.sheet-head {
+  flex: none;
+  padding: 8px 20px 6px;
+}
+
+.sheet-grabber {
+  display: block;
+  width: 38px;
+  height: 5px;
+  margin: 0 auto 10px;
+  border-radius: 3px;
+  background: #d9d0c4;
+}
+
+.sheet-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheet-title h2 {
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+
+.sheet-done,
+.nav-link {
+  border: 0;
+  background: transparent;
+  color: #d08a00;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sheet-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 12px 12px;
+  scrollbar-width: none;
+}
+
+.sheet-list .row {
+  border-radius: 14px;
+  background: #fff;
+  margin-bottom: 6px;
+  cursor: default;
+}
+
+.sheet-list .row + .row {
+  box-shadow: none;
+}
+
+.sheet-list .app-label {
+  padding-inline: 8px;
+}
+
+.sheet-foot {
+  flex: none;
+  display: flex;
+  padding: 10px 16px calc(var(--safe-bottom, 0px) + 6px);
+  border-top: 1px solid #eee7dd;
+  background: #fbf8f3;
+}
+
+.stepper--small {
+  padding: 3px;
+}
+
+.stepper--small button {
+  width: 28px;
+  height: 28px;
+  font-size: 15px;
+}
+
+/* Drawer -------------------------------------------------------------------- */
+
+.menu-bar {
+  position: absolute;
+  top: calc(var(--safe-top, 0px) + 6px);
+  right: 16px;
+  z-index: 2;
+}
+
+.menu-btn {
+  background: #f0ebe3;
+}
+
+.drawer {
+  display: flex;
+  font-family:
+    -apple-system, "SF Pro Text", system-ui, "Geist Variable", sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.drawer-panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 22px;
+  height: 100%;
+  padding: calc(var(--safe-top, 0px) + 18px) 18px
+    calc(var(--safe-bottom, 0px) + 12px);
+  background:
+    radial-gradient(90% 50% at 0% 0%, rgb(255 214 90 / 0.18), transparent 70%),
+    #1c1712;
+  color: #f6efe2;
+}
+
+.drawer-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.drawer-profile small {
+  display: block;
+  color: rgb(246 239 226 / 0.55);
+  font-size: 13px;
+}
+
+.drawer-avatar {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--butter);
+  color: #1c1712;
+  font-family: var(--display);
+  font-size: 26px;
+}
+
+.drawer-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.drawer-items button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+}
+
+.drawer-items button.is-on {
+  background: rgb(255 255 255 / 0.08);
+  color: var(--butter);
+}
+
+.drawer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: auto;
+  padding: 16px;
+  border-radius: 18px;
+  background: linear-gradient(140deg, #ffd65a, #f2a83a);
+  color: #1c1712;
+}
+
+.drawer-card small {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.drawer-card strong {
+  font-size: 30px;
+  letter-spacing: -0.03em;
+}
+
+.drawer-card span {
+  font-size: 13px;
+}
+
+.drawer-scrim {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Zoom ---------------------------------------------------------------------- */
+
+.zoom-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 12px;
+  padding: 8px 16px 16px;
+}
+
+.zoom-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.zoom-card-photo,
+.zoom-photo {
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+
+.zoom-card-photo {
+  width: 100%;
+  margin-bottom: 6px;
+  border-radius: 18px;
+}
+
+.zoom-card-photo .photo-emoji,
+.zoom-photo .photo-emoji {
+  font-size: 40cqw;
+}
+
+.zoom-card strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.zoom-card small {
+  color: var(--app-muted);
+}
+
+.zoom-detail {
+  position: relative;
+  overflow-y: auto;
+  scrollbar-width: none;
+  color: #1c1712;
+  font-family:
+    -apple-system, "SF Pro Text", system-ui, "Geist Variable", sans-serif;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.zoom-photo {
+  width: 100%;
+  border-radius: var(--radius, 0px);
+}
+
+.zoom-close {
+  position: absolute;
+  top: calc(var(--safe-top, 0px) - 2px);
+  right: 14px;
+  opacity: var(--reveal, 1);
+}
+
+.zoom-body .cta {
+  flex: none;
+}
+
+.zoom-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 60%;
+  margin-top: -24px;
+  padding: 22px 20px calc(var(--safe-bottom, 0px) + 20px);
+  border-radius: 24px 24px 0 0;
+  background: #fff;
+  opacity: var(--reveal, 1);
+}
+
+/* Checkout ------------------------------------------------------------------ */
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 18px 20px 0;
+  padding: 16px;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.summary div {
+  display: flex;
+  justify-content: space-between;
+  color: var(--app-muted);
+}
+
+.summary dd {
+  margin: 0;
+  color: var(--app-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary .is-total {
+  padding-top: 8px;
+  border-top: 1px solid var(--app-line);
+  color: var(--app-text);
+  font-weight: 700;
+}
+
+.checkout-actions {
+  display: flex;
+  margin: auto 20px 0;
+  padding-top: 20px;
+}
+
+.pay-nav {
+  height: 34px;
+  padding: 0 12px;
+}
+
+.pay-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  height: 180px;
+  margin: 12px 20px 0;
+  padding: 18px 20px;
+  overflow: hidden;
+  border-radius: 20px;
+  background:
+    radial-gradient(
+      80% 90% at 100% 0%,
+      rgb(255 214 90 / 0.55),
+      transparent 60%
+    ),
+    radial-gradient(60% 60% at 0% 100%, rgb(255 122 69 / 0.4), transparent 70%),
+    #1c1712;
+  color: #fff;
+  box-shadow: 0 18px 40px -18px rgb(40 20 0 / 0.6);
+}
+
+.pay-card-chip {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  width: 38px;
+  height: 28px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #f2d58a, #c49a3a);
+}
+
+.pay-card-brand {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  font-family: var(--display);
+  font-size: 22px;
+  font-style: italic;
+}
+
+.pay-card-number {
+  font-family: var(--mono);
+  font-size: 15px;
+  letter-spacing: 0.08em;
+}
+
+.pay-card-name {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.pay-track {
+  margin: auto 20px 0;
+  padding-top: 20px;
+  touch-action: none;
+}
+
+.pay-track-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 60px;
+  padding: 4px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #1c1712;
+  color: #fff;
+}
+
+/* The trail behind the knob. */
+.pay-track-inner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  transform: translate3d(calc(var(--fill) - 100%), 0, 0);
+  transition: transform 0.55s var(--spring);
+  background: linear-gradient(
+    90deg,
+    rgb(255 214 90 / 0.08),
+    rgb(255 214 90 / 0.3)
+  );
+}
+
+.pay-track-inner.is-dragging::before {
+  transition: none;
+}
+
+.pay-track-inner.is-paying::before {
+  background: linear-gradient(
+    90deg,
+    rgb(127 224 176 / 0.15),
+    rgb(127 224 176 / 0.45)
+  );
+}
+
+.pay-track-label {
+  position: relative;
+  font-weight: 600;
+  background: linear-gradient(90deg, #8c8075 0%, #fff 50%, #8c8075 100%) 0 0 /
+    200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 2.4s linear infinite;
+}
+
+.pay-track-label.is-done {
+  animation: none;
+  background: none;
+  color: #fff;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.pay-knob {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--butter);
+  color: #1c1712;
+  box-shadow: 0 4px 14px rgb(255 214 90 / 0.4);
+  cursor: grab;
+  /* Springs home when released early; follows the finger 1:1 while held. */
+  transition:
+    transform 0.55s var(--spring),
+    background-color 0.3s;
+}
+
+.pay-knob.is-dragging {
+  cursor: grabbing;
+  transition: background-color 0.3s;
+}
+
+.is-paying .pay-knob {
+  background: #7fe0b0;
+  cursor: default;
+}
+
+.pay-spinner {
+  width: 20px;
+  height: 20px;
+  border: 2.5px solid rgb(15 61 38 / 0.25);
+  border-top-color: #0f3d26;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.confirm {
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding-inline: 28px;
+  text-align: center;
+}
+
+.confirm h1 {
+  margin-top: 12px;
+  font-size: 30px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+
+.confirm p {
+  color: var(--app-muted);
+}
+
+.confirm .cta {
+  flex: none;
+  width: 100%;
+  margin-top: 22px;
+}
+
+.confirm-check svg {
+  width: 96px;
+  height: 96px;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.confirm-check circle {
+  fill: #7fe0b0;
+  stroke: none;
+}
+
+.confirm-check path {
+  stroke: #0f3d26;
+  stroke-width: 4;
+  stroke-dasharray: 40;
+  stroke-dashoffset: 40;
+  animation: tick 0.6s 0.25s var(--ease-out) forwards;
+}
+
+@keyframes tick {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.confirm em {
+  color: var(--app-text);
+  font-style: normal;
+  font-weight: 650;
+}

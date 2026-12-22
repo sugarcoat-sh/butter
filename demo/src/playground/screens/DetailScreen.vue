@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { OriginGestureSurface } from "@sugarcoat.sh/butter";
-import { useScreenNavigation } from "../playground/navigation";
+import { useScreenNavigation } from "../model/navigation";
 import { itemAt } from "./data";
 import { detailView } from "./views";
 

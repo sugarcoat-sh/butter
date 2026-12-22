@@ -28,9 +28,10 @@ the library.
 
 ## Playground
 
-The repository's `demo/` is an interactive playground: tune a transition and
-its gestures, try it on a simulated phone, scrub it frame by frame, and copy
-the generated code. From the repository root:
+The repository's website (`demo/`) includes an interactive playground at
+`/playground/`: tune a transition and its gestures, try it on a simulated
+phone, scrub it frame by frame, and copy the generated code. From the
+repository root:
 
 ```sh
 npm run dev

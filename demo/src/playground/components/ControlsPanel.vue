@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { Edge, TransitionConfig } from "../playground/config";
-import { presets } from "../playground/config";
-import { backDirection, forwardDirection } from "../playground/directions";
-import { activePresetId, applyPreset, config } from "../playground/store";
+import type { Edge, TransitionConfig } from "../model/config";
+import { presets } from "../model/config";
+import { backDirection, forwardDirection } from "../model/directions";
+import { activePresetId, applyPreset, config } from "../model/store";
 import ChoiceField from "./fields/ChoiceField.vue";
 import FieldGroup from "./fields/FieldGroup.vue";
 import RangeField from "./fields/RangeField.vue";
