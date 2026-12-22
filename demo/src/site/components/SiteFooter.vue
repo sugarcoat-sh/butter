@@ -11,8 +11,8 @@ import Logo from "./Logo.vue";
         <span>Butter</span>
       </a>
       <nav class="footer-links" aria-label="Resources">
-        <a :href="links.readme">Guide</a>
-        <a :href="links.docs">API reference</a>
+        <a :href="links.guide">Guide</a>
+        <a :href="links.api">API reference</a>
         <a :href="links.architecture">Architecture</a>
         <a :href="links.playground">Playground</a>
         <a :href="links.github">GitHub</a>

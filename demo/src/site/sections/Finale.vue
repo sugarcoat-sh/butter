@@ -18,7 +18,7 @@ import { links } from "../links";
         <a class="btn btn--butter" :href="links.playground">
           Tune a transition <span class="arrow" aria-hidden="true">→</span>
         </a>
-        <a class="btn" :href="links.readme">Read the guide</a>
+        <a class="btn" :href="links.guide">Read the guide</a>
       </div>
     </div>
   </section>
