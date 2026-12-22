@@ -22,6 +22,7 @@ import {
   slideRight,
   under,
   type OriginAction,
+  type OriginFinishOptions,
   type OriginOperationHandle,
 } from "../src";
 import type { SceneGraph } from "../src/scene/graph";
@@ -237,6 +238,19 @@ async function runOperations(seed: number) {
   const initial = seed % 3 === 0 ? [views[0]!, views[1]!] : [views[0]!];
   const scene = createOriginScene({ initial });
   const handles: OriginOperationHandle[] = [];
+  /** Every finish() call, by operation, with its result once it resolves. */
+  const releases: Array<{ id: number; committed?: boolean }> = [];
+  const release = (
+    handle: OriginOperationHandle,
+    options: OriginFinishOptions,
+  ) => {
+    const entry: (typeof releases)[number] = { id: handle.id };
+    releases.push(entry);
+    void handle.finish(options).then((committed) => {
+      entry.committed = committed;
+      trace.push(`  finished #${handle.id} → ${committed}`);
+    });
+  };
   const unexpected: unknown[] = [];
   const expectSceneError = (error: unknown) => {
     if (!(error instanceof OriginSceneError)) unexpected.push(error);
@@ -282,9 +296,7 @@ async function runOperations(seed: number) {
         animate: r.chance(0.5),
       };
       trace.push(`finish #${handle.id} ${JSON.stringify(options)}`);
-      void handle
-        .finish(options)
-        .then((v) => trace.push(`  finished #${handle.id} → ${v}`));
+      release(handle, options);
     } else if (roll < 0.82) {
       const handle = pick();
       trace.push(`cancel #${handle.id}`);
@@ -302,7 +314,7 @@ async function runOperations(seed: number) {
 
   // Release everything: every live operation finishes, then springs drain.
   await flush();
-  for (const handle of handles) void handle.finish({ animate: r.chance(0.5) });
+  for (const handle of handles) release(handle, { animate: r.chance(0.5) });
   await flush();
   frames.drain();
   await flush();
@@ -312,6 +324,16 @@ async function runOperations(seed: number) {
     `seed ${seed} at rest\n${trace.slice(-50).join("\n")}`,
   );
   expect(unexpected, `seed ${seed}: non-scene errors`).toEqual([]);
+
+  // Every release resolved, and all releases of one operation agree.
+  const outcomes = new Map<number, boolean>();
+  for (const { id, committed } of releases) {
+    if (committed === undefined)
+      throw new Error(`seed ${seed}: finish() of #${id} never resolved`);
+    if (outcomes.has(id) && outcomes.get(id) !== committed)
+      throw new Error(`seed ${seed}: finish() of #${id} disagreed`);
+    outcomes.set(id, committed);
+  }
 }
 
 describe("scene properties", () => {

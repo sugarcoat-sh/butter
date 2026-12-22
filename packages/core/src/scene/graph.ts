@@ -118,17 +118,28 @@ export class SceneGraph {
    */
   private readonly suspendedEdges = new Map<number, MutableOriginOperation>();
   /**
-   * Operations indexed by origin key, in insertion order. Every addition and
-   * removal goes through {@link attach} and {@link detach} to keep it in sync
-   * with `operations`.
+   * The operation each node originates; a node never has more than one. Every
+   * addition and removal goes through {@link attach} and {@link detach} to
+   * keep it in sync with `operations`.
    */
   private readonly outgoing = shallowReactive(
-    new Map<string, readonly MutableOriginOperation[]>(),
+    new Map<string, MutableOriginOperation>(),
   );
   private nodeSequence = 0;
   private operationSequence = 0;
 
-  constructor(initial: readonly OriginView[]) {
+  /**
+   * @param onFinished - Called exactly once per operation when its outcome is
+   *   final, whatever finalized it: its own release, a back operation passing
+   *   through it, or the removal of its nodes.
+   */
+  constructor(
+    initial: readonly OriginView[],
+    private readonly onFinished: (
+      operation: MutableOriginOperation,
+      committed: boolean,
+    ) => void = () => {},
+  ) {
     this.roots.value = initial.map((view) => this.createNode(view).key);
   }
 
@@ -166,9 +177,8 @@ export class SceneGraph {
 
   /** The unfinished operation originated by a node, if any. */
   liveOutgoingOf(nodeKey: string): MutableOriginOperation | undefined {
-    return this.outgoing
-      .get(nodeKey)
-      ?.find((operation) => operation.phase !== "finished");
+    const operation = this.outgoing.get(nodeKey);
+    return operation?.phase === "finished" ? undefined : operation;
   }
 
   /**
@@ -176,7 +186,7 @@ export class SceneGraph {
    * {@link liveOutgoingOf}, this includes a finished, connected resting edge.
    */
   presentedOutgoingOf(nodeKey: string): MutableOriginOperation | undefined {
-    return this.outgoing.get(nodeKey)?.[0];
+    return this.outgoing.get(nodeKey);
   }
 
   /** Retained entries preceding `node`, oldest first. */
@@ -286,29 +296,25 @@ export class SceneGraph {
    * the target takes the origin's place in the visual graph. A connected
    * (`persistAtRest`) push keeps the edge at progress 1 and leaves the origin
    * exposed but inert. Replace and back remove the origin.
-   *
-   * @returns Whether the operation's nodes still existed to be committed.
    */
-  commit(id: number): boolean {
+  commit(id: number): void {
     const operation = this.operations.get(id);
-    if (!operation) return false;
+    if (!operation) return;
     const origin = this.nodes.get(operation.originKey);
     const target = this.nodes.get(operation.targetKey);
-    if (!origin || !target) return false;
+    if (!origin || !target) return this.discard(operation);
 
     if (operation.history === "push" && operation.choreography.persistAtRest) {
       operation.progress = 1;
       operation.overshoot = 0;
       operation.velocity = 0;
-      operation.intent = "commit";
-      operation.phase = "finished";
       origin.state = "exposed";
+      this.conclude(operation, true);
       this.activate(target);
-      return true;
+      return;
     }
 
     this.transferPosition(origin, target);
-    operation.phase = "finished";
     this.detach(operation);
     this.suspendedEdges.delete(operation.id);
 
@@ -326,7 +332,7 @@ export class SceneGraph {
     }
 
     this.activate(target);
-    return true;
+    this.conclude(operation, true);
   }
 
   /**
@@ -345,7 +351,6 @@ export class SceneGraph {
     const current = this.nodes.get(operation.targetKey);
     const suspendedEdge = this.suspendedEdges.get(id);
     const retained = origin ? this.retainedKeys(origin) : new Set<string>();
-    operation.phase = "finished";
     this.detach(operation);
     this.suspendedEdges.delete(id);
 
@@ -366,6 +371,7 @@ export class SceneGraph {
     }
 
     if (origin) this.activate(origin);
+    this.conclude(operation, false);
   }
 
   // Transition steps --------------------------------------------------------
@@ -559,17 +565,30 @@ export class SceneGraph {
 
   private attach(operation: MutableOriginOperation): void {
     this.operations.set(operation.id, operation);
-    const siblings = this.outgoing.get(operation.originKey) ?? [];
-    this.outgoing.set(operation.originKey, [...siblings, operation]);
+    this.outgoing.set(operation.originKey, operation);
   }
 
   private detach(operation: MutableOriginOperation): void {
     this.operations.delete(operation.id);
-    const siblings = (this.outgoing.get(operation.originKey) ?? []).filter(
-      (sibling) => sibling.id !== operation.id,
-    );
-    if (siblings.length) this.outgoing.set(operation.originKey, siblings);
-    else this.outgoing.delete(operation.originKey);
+    if (this.outgoing.get(operation.originKey)?.id === operation.id)
+      this.outgoing.delete(operation.originKey);
+  }
+
+  /** Fix an operation's final outcome and report it, once. */
+  private conclude(
+    operation: MutableOriginOperation,
+    committed: boolean,
+  ): void {
+    if (operation.phase === "finished") return;
+    operation.phase = "finished";
+    operation.intent = committed ? "commit" : "cancel";
+    this.onFinished(operation, committed);
+  }
+
+  /** Drop an operation because the nodes it connects are going away. */
+  private discard(operation: MutableOriginOperation): void {
+    this.detach(operation);
+    this.conclude(operation, false);
   }
 
   private removeNode(nodeKey: string): void {
@@ -577,13 +596,6 @@ export class SceneGraph {
     this.roots.value = this.roots.value.filter((key) => key !== nodeKey);
   }
 
-  /**
-   * Resolve the operations a node started, because the node is leaving
-   * the visible graph: nodes they created (push/replace targets, including
-   * replacements whose history skips this node) are removed, and retained
-   * entries they revealed (back targets) are restored as if that back
-   * operation were cancelled.
-   */
   /** Park a retained entry again, discarding what it started meanwhile. */
   private returnToHistory(node: SceneNodeRecord, retained: Set<string>): void {
     this.discardOutgoing(node.key, new Set(retained));
@@ -596,23 +608,27 @@ export class SceneGraph {
     return new Set([node.key, ...this.historyOf(node).map(({ key }) => key)]);
   }
 
+  /**
+   * Resolve the operation a node started, because the node is leaving the
+   * visible graph: nodes it created (push/replace targets, including
+   * replacements whose history skips this node) are removed, and a retained
+   * entry it revealed (a back target) is restored as if that back operation
+   * were cancelled.
+   */
   private discardOutgoing(nodeKey: string, visited = new Set<string>()): void {
-    for (const operation of [...(this.outgoing.get(nodeKey) ?? [])]) {
-      // Includes finished resting edges: an open drawer closes with its page.
-      if (operation.history === "back") {
-        this.cancel(operation.id);
-      } else {
-        this.detach(operation);
-        this.removeBranch(operation.entryTargetKey, visited);
-        this.removeBranch(operation.targetKey, visited);
-      }
-    }
+    // Includes a finished resting edge: an open drawer closes with its page.
+    const operation = this.outgoing.get(nodeKey);
+    if (!operation) return;
+    if (operation.history === "back") return this.cancel(operation.id);
+    this.discard(operation);
+    this.removeBranch(operation.entryTargetKey, visited);
+    this.removeBranch(operation.targetKey, visited);
   }
 
   /**
    * Remove a node, every node whose retained history passes through it, and
    * every operation touching any of them. Earlier entries are untouched.
-   * Operations the node itself started are discarded first.
+   * The operation the node itself started is discarded first.
    */
   private removeBranch(nodeKey: string, visited = new Set<string>()): void {
     if (visited.has(nodeKey)) return;
@@ -628,7 +644,7 @@ export class SceneGraph {
         operation.targetKey === nodeKey ||
         operation.entryTargetKey === nodeKey
       )
-        this.detach(operation);
+        this.discard(operation);
     this.removeNode(nodeKey);
   }
 

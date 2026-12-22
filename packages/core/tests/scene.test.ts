@@ -548,4 +548,28 @@ describe("origin-relative scene graph", () => {
       [xKey, "active"],
     ]);
   });
+
+  it("resolves every release of an operation with its one final outcome", async () => {
+    const scene = createOriginScene({
+      initial: originView(component("X"), undefined, { key: "x" }),
+    });
+    const xKey = scene.nodes.value[0]!.key;
+    const xy = await scene.begin(
+      xKey,
+      forward(originView(component("Y")), layeredMotion),
+    );
+    xy.update(0.8, 1);
+
+    // Released, caught again, then finalized by a back that passes through it.
+    const released = xy.finish({ commit: true });
+    xy.update(0.9);
+    const yx = await scene.begin(xy.targetKey, back(layeredMotion));
+
+    await expect(released).resolves.toBe(true);
+    // Releasing it again later reports what happened rather than `false`.
+    await expect(xy.finish({ commit: false })).resolves.toBe(true);
+
+    await yx.cancel({ animate: false });
+    expect(scene.operations.value).toHaveLength(0);
+  });
 });

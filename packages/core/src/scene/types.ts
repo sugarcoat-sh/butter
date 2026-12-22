@@ -136,6 +136,10 @@ export interface OriginOperationHandle {
   /**
    * Select commit/cancel, run the settling spring, and finalize the scene.
    *
+   * An operation has one final outcome, and every `finish()` call resolves
+   * with it: also a release interrupted by `update()`, one decided by another
+   * operation, and one made after the operation ended.
+   *
    * @returns `true` when the target was retained, otherwise `false`.
    */
   finish(options?: OriginFinishOptions): Promise<boolean>;

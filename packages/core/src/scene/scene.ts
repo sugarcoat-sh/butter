@@ -15,7 +15,6 @@ import {
   type OriginEffectSet,
   type OriginSpring,
   type OriginOperationIntent,
-  type OriginOperationPhase,
 } from "../choreography";
 import type { OriginAction, OriginView } from "../navigation";
 import {
@@ -284,6 +283,25 @@ const posesMatch = (a: Pose, b: Pose): boolean =>
 
 // Scene ---------------------------------------------------------------------
 
+/** An operation's outcome, shared by every `finish()` call for it. */
+interface Settlement {
+  readonly promise: Promise<boolean>;
+  readonly resolve: (committed: boolean) => void;
+  readonly reject: (reason: unknown) => void;
+  /** Releases so far; only the latest one may finalize the operation. */
+  releases: number;
+}
+
+const createSettlement = (): Settlement => {
+  let resolve!: Settlement["resolve"];
+  let reject!: Settlement["reject"];
+  const promise = new Promise<boolean>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject, releases: 0 };
+};
+
 /** Imperative controller for one operation, returned by `Scene.begin()`. */
 class OperationHandle implements OriginOperationHandle {
   readonly id: number;
@@ -312,11 +330,11 @@ class OperationHandle implements OriginOperationHandle {
   }
 
   finish(options?: OriginFinishOptions): Promise<boolean> {
-    return this.scene.finish(this.id, options);
+    return this.scene.finish(this.operation, options);
   }
 
   async cancel(options?: Pick<OriginFinishOptions, "animate">): Promise<void> {
-    await this.scene.finish(this.id, {
+    await this.scene.finish(this.operation, {
       commit: false,
       animate: options?.animate,
     });
@@ -347,20 +365,16 @@ class Scene implements OriginScene {
    * never forces layout.
    */
   private readonly viewport = shallowRef<OriginRect>(windowRect());
+  /** The one shared outcome of each operation, however often it is released. */
+  private readonly settlements = new WeakMap<
+    MutableOriginOperation,
+    Settlement
+  >();
   /**
    * One memoized effect set per operation. It recomputes only when that
    * operation's progress, phase, intent, rects, or the viewport change, so
    * nodes sharing an edge do not evaluate its choreography again.
    */
-  /** The latest release (finish call) of each operation. */
-  private readonly releases = new WeakMap<MutableOriginOperation, object>();
-  /** Final outcome of each operation, once a release has decided it. */
-  private readonly outcomes = new WeakMap<MutableOriginOperation, boolean>();
-  /** Interrupted releases waiting for a later release to decide. */
-  private readonly waiters = new WeakMap<
-    MutableOriginOperation,
-    Array<(committed: boolean) => void>
-  >();
   private readonly effectSets = new WeakMap<
     MutableOriginOperation,
     ComputedRef<OriginEffectSet>
@@ -372,6 +386,7 @@ class Scene implements OriginScene {
     if (options.debug) this.debug = new SceneDiagnostics();
     this.graph = new SceneGraph(
       Array.isArray(options.initial) ? options.initial : [options.initial],
+      (operation, committed) => this.conclude(operation, committed),
     );
     this.roots = this.graph.roots;
     this.nodes = computed(() =>
@@ -438,86 +453,71 @@ class Scene implements OriginScene {
    * Fix an operation's outcome, settle it, and rewrite the graph.
    *
    * Calling `update()` while an operation settles "catches" it: the spring
-   * stops and progress is under control again. A later `finish()` then
-   * decides the outcome; every earlier, interrupted `finish()` resolves with
-   * that final outcome instead of applying its own.
+   * stops and progress is under control again, until a later `finish()`
+   * decides. Every `finish()` of one operation resolves with its single final
+   * outcome, whichever release or other operation decided it.
    *
    * @internal Called through {@link OperationHandle}.
    */
-  finish(id: number, options: OriginFinishOptions = {}): Promise<boolean> {
-    const operation = this.graph.operation(id);
-    if (!operation) return Promise.resolve(false);
-    if (operation.phase === "finished")
-      return Promise.resolve(operation.intent === "commit");
-    const release = {};
-    this.releases.set(operation, release);
-    return this.release(operation, release, options);
+  finish(
+    operation: MutableOriginOperation,
+    options: OriginFinishOptions = {},
+  ): Promise<boolean> {
+    const settlement = this.settlementOf(operation);
+    if (operation.phase !== "finished")
+      this.release(operation, settlement, options).catch(settlement.reject);
+    return settlement.promise;
   }
 
   private async release(
     operation: MutableOriginOperation,
-    release: object,
+    settlement: Settlement,
     options: OriginFinishOptions,
-  ): Promise<boolean> {
+  ): Promise<void> {
     // The outcome is fixed at release, so the target can originate another
     // operation while this one is only visually settling.
     const commit = shouldCommit(operation, options);
     operation.intent = commit ? "commit" : "cancel";
     operation.phase = "settling";
+    const release = ++settlement.releases;
     const current = () =>
-      this.releases.get(operation) === release &&
-      operation.phase === "settling";
+      settlement.releases === release && operation.phase === "settling";
     await this.settle(
       operation,
       commit ? 1 : 0,
       options.animate ?? true,
       current,
     );
-
-    // Another release already decided this operation.
-    const decided = this.outcomes.get(operation);
-    if (decided !== undefined) return decided;
-    // A later operation may already have finalized this edge.
-    const finished = (operation.phase as OriginOperationPhase) === "finished";
-    if (!this.graph.operation(operation.id) || finished)
-      return this.decide(
-        operation,
-        finished ? operation.intent === "commit" : commit,
-      );
-    // Caught by update() or superseded by a later finish(): wait for the
-    // release that decides.
-    if (!current())
-      return new Promise<boolean>((resolve) =>
-        this.waiters.set(operation, [
-          ...(this.waiters.get(operation) ?? []),
-          resolve,
-        ]),
-      );
-
-    return this.decide(
-      operation,
-      commit
-        ? this.graph.commit(operation.id)
-        : (this.graph.cancel(operation.id), false),
-    );
+    // Caught by update(), released again, or finalized by another operation.
+    if (!current()) return;
+    if (commit) this.graph.commit(operation.id);
+    else this.graph.cancel(operation.id);
   }
 
-  /** Record an operation's final outcome and settle interrupted releases. */
-  private decide(operation: MutableOriginOperation, committed: boolean) {
-    this.outcomes.set(operation, committed);
-    const timing = this.debug?.timings.get(operation);
-    if (timing) {
-      const { start, ...metrics } = timing;
-      this.lastTransition.value = {
-        operationId: operation.id,
-        committed,
-        durationMs: performance.now() - start,
-        ...metrics,
-      };
+  private settlementOf(operation: MutableOriginOperation): Settlement {
+    let settlement = this.settlements.get(operation);
+    if (!settlement) {
+      settlement = createSettlement();
+      this.settlements.set(operation, settlement);
     }
-    for (const resolve of this.waiters.get(operation) ?? []) resolve(committed);
-    this.waiters.delete(operation);
-    return committed;
+    return settlement;
+  }
+
+  /** The graph finalized an operation: resolve every release of it. */
+  private conclude(
+    operation: MutableOriginOperation,
+    committed: boolean,
+  ): void {
+    this.settlementOf(operation).resolve(committed);
+    const timing = this.debug?.timings.get(operation);
+    if (!timing) return;
+    const { start, ...metrics } = timing;
+    this.lastTransition.value = {
+      operationId: operation.id,
+      committed,
+      durationMs: performance.now() - start,
+      ...metrics,
+    };
   }
 
   registerElement(nodeKey: string, element: HTMLElement | null): void {
@@ -574,7 +574,7 @@ class Scene implements OriginScene {
       from,
       target,
       (position, velocity, intervalMs) => {
-        if (!this.graph.operation(operation.id) || !current()) return false;
+        if (!current()) return false;
         if (timing) {
           timing.springFrames++;
           timing.maxFrameMs = Math.max(timing.maxFrameMs, intervalMs);
