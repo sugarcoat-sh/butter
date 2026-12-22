@@ -1,5 +1,4 @@
 package-lock.json
 dist
 coverage
-docs/reference
 docs/.vitepress/cache

@@ -212,10 +212,10 @@ export const isChoreography = (value: unknown): value is OriginChoreography => {
  * Normalize one contribution before the compositor combines it with effects
  * inherited from earlier origin frames.
  *
- * Most applications should return plain effects from a choreography and let
- * the scene call this function. It is exported for custom compositors and
- * diagnostics.
+ * Applications return plain effects from a choreography and let the scene call
+ * this function.
  *
+ * @internal
  * @param effect - Optional effect to normalize.
  * @param fallbackLayer - Relative layer contribution added to `effect.layer`.
  * @returns A defined effect with a numeric layer.

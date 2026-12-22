@@ -1,23 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { defineConfig, type DefaultTheme } from "vitepress";
+import { defineConfig } from "vitepress";
 
 const repo = "https://github.com/sugarcoat-sh/butter";
 const local = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const source = (path: string) => local(`../../packages/core/src/${path}`);
-
-/** Every type TypeDoc found (`npm run reference`), as one alphabetical list. */
-function generatedTypes(): DefaultTheme.SidebarItem[] {
-  const file = local("../reference/typedoc-sidebar.json");
-  if (!existsSync(file)) return [];
-  const groups: DefaultTheme.SidebarItem[] = JSON.parse(
-    readFileSync(file, "utf8"),
-  );
-  return groups
-    .filter((group) => !["Functions", "Variables"].includes(group.text ?? ""))
-    .flatMap((group) => group.items ?? [])
-    .sort((a, b) => a.text!.localeCompare(b.text!));
-}
 
 export default defineConfig({
   title: "Butter",
@@ -27,11 +13,6 @@ export default defineConfig({
   outDir: "../demo/dist/docs",
   cleanUrls: true,
   appearance: "dark",
-  // Generated pages have no source file on GitHub to edit.
-  transformPageData: (page) => {
-    if (page.relativePath.startsWith("reference/"))
-      page.frontmatter.editLink = false;
-  },
   head: [["link", { rel: "icon", href: "/docs/favicon.svg" }]],
   vite: {
     publicDir: local("../../demo/public"),
@@ -52,7 +33,7 @@ export default defineConfig({
     outline: [2, 3],
     nav: [
       { text: "Guide", link: "/guide/getting-started", activeMatch: "/guide/" },
-      { text: "API", link: `${repo}/blob/main/packages/core/API.md` },
+      { text: "API", link: "/api/", activeMatch: "/api/" },
       {
         text: "Playground",
         link: "https://butter.sugarcoat.sh/playground/",
@@ -67,16 +48,19 @@ export default defineConfig({
           { text: "What is Butter?", link: "/" },
           { text: "Getting started", link: "/guide/getting-started" },
           { text: "Gestures", link: "/guide/gestures" },
+          { text: "On real phones", link: "/guide/phones" },
         ],
       },
       {
-        text: "Reference",
+        text: "API reference",
         items: [
-          {
-            text: "API reference",
-            link: `${repo}/blob/main/packages/core/API.md`,
-          },
-          { text: "Types", collapsed: true, items: generatedTypes() },
+          { text: "Overview", link: "/api/" },
+          { text: "Scenes", link: "/api/scenes" },
+          { text: "Navigation", link: "/api/navigation" },
+          { text: "Gestures", link: "/api/gestures" },
+          { text: "Animations", link: "/api/animations" },
+          { text: "Manual control", link: "/api/manual" },
+          { text: "Types", link: "/api/types" },
         ],
       },
       {

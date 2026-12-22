@@ -1,7 +1,7 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["vite/client"],
+    "types": ["vite/client", "dom-close-watcher"],
     "paths": {
       "@sugarcoat.sh/butter": ["../packages/core/src/index.ts"]
     }

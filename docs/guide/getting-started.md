@@ -82,5 +82,4 @@ is caught halfway can turn around without a jump.
   to combine it with scrolling.
 - [Playground](https://butter.sugarcoat.sh/playground/){target="_self"}: tune a
   transition on a simulated phone and copy the code.
-- [API reference](https://github.com/sugarcoat-sh/butter/blob/main/packages/core/API.md):
-  every function, component, and option.
+- [API reference](/api/): every function, component, and option.

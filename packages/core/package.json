@@ -18,7 +18,6 @@
   ],
   "files": [
     "dist",
-    "API.md",
     "README.md"
   ],
   "main": "./dist/index.js",

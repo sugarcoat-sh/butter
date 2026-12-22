@@ -61,9 +61,10 @@ patterns, and an X-ray of the retained view stack.
 
 `docs/` is a [VitePress](https://vitepress.dev) site, built into the website's
 `/docs/` folder. The guides show and run the files in `docs/examples`, which are
-type-checked with everything else. The pages under "Types" are generated from
-the library's comments by TypeDoc: run `npm run build` once to see them in
-`npm run dev:docs`. The build fails if an export has no comment.
+type-checked with everything else. The API reference is written by hand in
+`docs/api`, and the build fails when it no longer matches the library: when an
+export is missing, or a table marked `<!-- fields: SomeType -->` lists other
+fields than that type has.
 
 ## Playground
 

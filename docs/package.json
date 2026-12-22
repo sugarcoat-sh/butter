@@ -4,8 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vitepress dev",
-    "build": "npm run reference && vitepress build",
-    "reference": "typedoc",
+    "build": "node check-reference.mjs && vitepress build",
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
@@ -16,10 +15,8 @@
     "vue": "^3.5.47"
   },
   "devDependencies": {
+    "@types/dom-close-watcher": "^1.0.1",
     "@vue/tsconfig": "^0.9.1",
-    "typedoc": "^0.28.20",
-    "typedoc-plugin-markdown": "^4.14.1",
-    "typedoc-vitepress-theme": "^1.1.4",
     "typescript": "~6.0.3",
     "vitepress": "2.0.0-alpha.21",
     "vue-tsc": "^3.4.3"
