@@ -161,7 +161,9 @@ export interface OriginOperationHandle {
 
 /** Most recently completed operation in a scene with debugging enabled. */
 export interface OriginTransitionTiming {
+  /** The operation that was measured. */
   readonly operationId: number;
+  /** Whether it committed, rather than being cancelled. */
   readonly committed: boolean;
   /** Time from begin through target mounting and measurement. */
   readonly preparationMs: number;

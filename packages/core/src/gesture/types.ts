@@ -69,12 +69,15 @@ export type OriginGestureStart =
   | {
       /** Recognize pointer-down within a CSS distance of one host side. */
       readonly kind: "edge";
+      /** The side pointer-down must be near. */
       readonly edge: OriginGestureEdge;
+      /** How near, resolved against the host at pointer-down. */
       readonly distance: OriginGestureDistance;
     }
   | {
       /** Recognize pointer-down when application policy returns `true`. */
       readonly kind: "when";
+      /** Called at pointer-down. */
       readonly predicate: OriginGestureStartPredicate;
     }
   | {
@@ -83,7 +86,9 @@ export type OriginGestureStart =
        * shares its axis with that scroller's native scrolling.
        */
       readonly kind: "scroll-edge";
+      /** The scroll container that shares the axis. */
       readonly scroller: OriginGestureScroller;
+      /** The end it must be scrolled to. */
       readonly edge: OriginGestureEdge;
     };
 

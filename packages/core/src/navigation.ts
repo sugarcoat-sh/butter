@@ -8,6 +8,7 @@ import { isChoreography, type OriginChoreography } from "./choreography";
 
 /** Props accepted by a Vue component definition. */
 export type PropsOf<T> = T extends abstract new (...args: any[]) => {
+  /** The props Vue infers for the component. */
   $props: infer P;
 }
   ? P
@@ -169,21 +170,31 @@ function build(
 }
 
 /**
- * Create a retained-history push intent or complete action.
+ * Open a view on top of the current one, for a gesture's `.navigate()`.
  *
- * Committing the action parks its origin instance and leaves it mounted until
- * a later committed {@link back} action pops the new entry. Omit choreography
- * when declaring `.navigate()` inside a gesture builder; provide choreography
- * when passing the result directly to `begin()` or `perform()`.
+ * Committing parks the origin and leaves it mounted until a later {@link back}
+ * pops the new entry. The gesture's `.animate()` supplies the choreography.
  *
- * @param target - View recipe created if the push commits.
- * @param options - Stacking options for an animation-free navigation intent.
- * @returns An animation-free intent for use with a gesture builder.
+ * @param target - View recipe created when the gesture is recognized.
+ * @param options - Stacking options.
+ * @returns A navigation intent, without choreography.
  */
 export function forward(
   target: OriginView,
   options?: OriginNavigationActionOptions,
 ): OriginNavigationIntent;
+/**
+ * Open a view on top of the current one, for `perform()`, `tryPerform()`, or
+ * `begin()`.
+ *
+ * Committing parks the origin and leaves it mounted until a later {@link back}
+ * pops the new entry.
+ *
+ * @param target - View recipe created when the action begins.
+ * @param choreography - How the two views move.
+ * @param options - Stacking options.
+ * @returns A complete action.
+ */
 export function forward(
   target: OriginView,
   choreography: OriginChoreography,
@@ -202,25 +213,35 @@ export function forward(
 }
 
 /**
- * Create a retained-history replacement intent or complete action.
+ * Swap the current view for another, for a gesture's `.navigate()`.
  *
  * The target inherits the origin's previous mounted entry instead of retaining
  * the origin itself. A commit unmounts the origin and activates the target, so
  * a later {@link back} skips the replaced entry. A cancellation removes the
  * proposed target and restores the origin unchanged.
  *
- * Omit choreography when declaring `.navigate()` inside a gesture builder;
- * provide choreography when passing the result directly to `begin()` or
- * `perform()`.
- *
  * @param target - View recipe created for the replacement.
- * @param options - Stacking options for an animation-free navigation intent.
- * @returns An animation-free replacement intent for use with a gesture builder.
+ * @param options - Stacking options.
+ * @returns A navigation intent, without choreography.
  */
 export function replace(
   target: OriginView,
   options?: OriginNavigationActionOptions,
 ): OriginNavigationIntent;
+/**
+ * Swap the current view for another, for `perform()`, `tryPerform()`, or
+ * `begin()`.
+ *
+ * The target inherits the origin's previous mounted entry instead of retaining
+ * the origin itself. A commit unmounts the origin and activates the target, so
+ * a later {@link back} skips the replaced entry. A cancellation removes the
+ * proposed target and restores the origin unchanged.
+ *
+ * @param target - View recipe created for the replacement.
+ * @param choreography - How the two views move.
+ * @param options - Stacking options.
+ * @returns A complete action.
+ */
 export function replace(
   target: OriginView,
   choreography: OriginChoreography,
@@ -239,20 +260,27 @@ export function replace(
 }
 
 /**
- * Create a retained-history back intent or complete action.
+ * Return to the previous view, for a gesture's `.navigate()`.
  *
- * The action intentionally has no target recipe. At execution time the scene
- * resolves the origin's mounted `previousNodeKey`, reveals that exact instance,
- * and removes the current instance only if the operation commits. Omit
- * choreography inside gesture `.navigate()`; provide it for a programmatic
- * action.
+ * There is no target recipe: the scene reveals the exact instance that is
+ * still mounted underneath, and removes the current one only on commit.
  *
- * @param options - Stacking options for an animation-free navigation intent.
- * @returns An animation-free back intent for use with a gesture builder.
+ * @param options - Stacking options.
+ * @returns A navigation intent, without choreography.
  */
 export function back(
   options?: OriginNavigationActionOptions,
 ): OriginNavigationIntent;
+/**
+ * Return to the previous view, for `perform()`, `tryPerform()`, or `begin()`.
+ *
+ * There is no target recipe: the scene reveals the exact instance that is
+ * still mounted underneath, and removes the current one only on commit.
+ *
+ * @param choreography - How the two views move.
+ * @param options - Stacking options.
+ * @returns A complete action.
+ */
 export function back(
   choreography: OriginChoreography,
   options?: OriginNavigationActionOptions,

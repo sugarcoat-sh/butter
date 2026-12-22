@@ -50,9 +50,11 @@ export type OriginSceneErrorCode =
 
 /** Error thrown or rejected by scene operations, with a stable `code`. */
 export class OriginSceneError extends Error {
+  /** Always `"OriginSceneError"`. */
   override readonly name = "OriginSceneError";
 
   constructor(
+    /** What went wrong, for code that handles some causes. */
     readonly code: OriginSceneErrorCode,
     message: string,
   ) {
