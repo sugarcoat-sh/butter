@@ -57,7 +57,11 @@ withDefaults(defineProps<{ time?: string; light?: boolean }>(), {
         </span>
       </div>
       <div class="phone-island" aria-hidden="true" />
-      <div class="phone-home" aria-hidden="true" />
+      <div
+        class="phone-home"
+        :class="{ 'is-light': light }"
+        aria-hidden="true"
+      />
       <slot name="overlay" />
     </div>
   </div>
@@ -185,9 +189,15 @@ withDefaults(defineProps<{ time?: string; light?: boolean }>(), {
   width: 128px;
   height: 5px;
   border-radius: 3px;
-  background: rgb(255 255 255 / 0.85);
-  mix-blend-mode: difference;
+  /* Not mix-blend-mode: a blended child makes Safari drop the screen's rounded
+     corners (https://bugs.webkit.org/show_bug.cgi?id=230636). */
+  background: rgb(17 17 17 / 0.9);
   transform: translateX(-50%);
+  transition: background-color 0.3s;
   pointer-events: none;
+}
+
+.phone-home.is-light {
+  background: rgb(255 255 255 / 0.85);
 }
 </style>
