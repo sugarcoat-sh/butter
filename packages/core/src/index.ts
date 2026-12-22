@@ -8,6 +8,7 @@
  * Modules, from the bottom up:
  *
  * - `shared`             geometry and environment helpers
+ * - `defaults`           values used where an option is not set
  * - `choreography`       visual effects, presets, and effect compositing
  * - `release`            whether a released operation commits
  * - `navigation`         view recipes, intents, and actions (`forward`, …)
@@ -29,6 +30,7 @@
  */
 
 export type { OriginRect } from "./shared";
+export { originDefaults } from "./defaults";
 
 export type {
   OriginChoreography,

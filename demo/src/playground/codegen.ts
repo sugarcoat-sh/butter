@@ -1,4 +1,9 @@
-import type { GestureConfig, TransitionConfig } from "./config";
+import { originDefaults } from "@sugarcoat.sh/butter";
+import {
+  releaseDefaults,
+  type GestureConfig,
+  type TransitionConfig,
+} from "./config";
 import {
   features,
   transitionMotion,
@@ -60,20 +65,23 @@ function gestureStart({ from, edgeSize }: GestureConfig) {
 function recognition(config: TransitionConfig) {
   const { threshold, axisDominance, progressFrom } = config.gestures;
   const options: string[] = [];
-  if (threshold !== 8) options.push(`threshold: ${threshold}`);
-  if (axisDominance !== 1.15) options.push(`axisDominance: ${axisDominance}`);
-  if (progressFrom !== "recognition")
+  if (threshold !== originDefaults.threshold)
+    options.push(`threshold: ${threshold}`);
+  if (axisDominance !== originDefaults.axisDominance)
+    options.push(`axisDominance: ${axisDominance}`);
+  if (progressFrom !== originDefaults.progressFrom)
     options.push(`progressFrom: "${progressFrom}"`);
   return options.length ? `{ ${options.join(", ")} }` : "";
 }
 
-/** Release options that differ from the library defaults (25%, 20%/s). */
+/** Release options that differ from the library defaults. */
 function release(config: TransitionConfig) {
   const { progress, velocity } = config.release;
   const lines: string[] = [];
-  if (progress !== 25)
+  if (progress !== releaseDefaults.progress)
     lines.push(`commitThreshold: ${number(progress / 100)},`);
-  if (velocity !== 20) lines.push(`commitVelocity: ${number(velocity / 100)},`);
+  if (velocity !== releaseDefaults.velocity)
+    lines.push(`commitVelocity: ${number(velocity / 100)},`);
   return lines.map((line) => `  ${line}\n`).join("");
 }
 

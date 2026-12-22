@@ -300,6 +300,7 @@ Each module depends only on the ones listed above it.
 | File                      | Responsibility                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------ |
 | `shared.ts`               | Geometry and environment helpers                                                                 |
+| `defaults.ts`             | `originDefaults`: the values used where an option is not set                                     |
 | `choreography.ts`         | Effect types, `defineOriginChoreography()`, presets, and `composeEffects()` style compositing    |
 | `release.ts`              | Whether a released operation commits                                                             |
 | `navigation.ts`           | `originView()` recipes and `forward()`, `back()`, `replace()` actions                            |

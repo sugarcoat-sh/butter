@@ -1,15 +1,10 @@
 import type { OriginChoreography } from "./choreography";
+import { originDefaults } from "./defaults";
 
 /*
  * The release rule: whether an operation that is let go commits. The scene
  * applies it, and gestures use its distance half to know when a drag is armed.
  */
-
-/** Used when a choreography does not supply its own `commitThreshold`. */
-export const DEFAULT_COMMIT_THRESHOLD = 0.25;
-
-/** Used when a choreography does not supply its own `commitVelocity`. */
-export const DEFAULT_COMMIT_VELOCITY = 0.2;
 
 /**
  * How much of the way still to go an operation has covered: `0` where it
@@ -24,7 +19,7 @@ export const coveredShare = (
 
 /** Whether covering `share` of the way still to go is far enough to commit. */
 export const passesCommitThreshold = (
-  { commitThreshold = DEFAULT_COMMIT_THRESHOLD }: OriginChoreography,
+  { commitThreshold = originDefaults.commitThreshold }: OriginChoreography,
   share: number,
 ): boolean => share >= commitThreshold;
 
@@ -41,7 +36,7 @@ export const shouldCommit = (operation: {
   readonly velocity: number;
 }): boolean => {
   const { choreography, startProgress, progress, velocity } = operation;
-  const { commitVelocity = DEFAULT_COMMIT_VELOCITY } = choreography;
+  const { commitVelocity = originDefaults.commitVelocity } = choreography;
   if (velocity >= commitVelocity) return true;
   if (velocity <= -commitVelocity) return false;
   return passesCommitThreshold(

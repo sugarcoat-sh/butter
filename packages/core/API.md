@@ -719,6 +719,14 @@ height) per second.
 
 The operation's intent becomes final before its spring settles.
 
+### `originDefaults`
+
+The library's own values for the options you leave out: `threshold`,
+`axisDominance`, and `progressFrom` for recognition, `commitThreshold` and
+`commitVelocity` for release, `stiffness` and `damping` for the spring. It is
+read-only, for showing the defaults or comparing against them; set the option
+to use another value.
+
 ### Catching a moving page
 
 A back may begin while the push that opened the page is still settling. It then

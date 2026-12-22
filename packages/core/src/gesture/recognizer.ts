@@ -1,3 +1,4 @@
+import { originDefaults } from "../defaults";
 import type { OriginAction } from "../navigation";
 import { coveredShare, passesCommitThreshold } from "../release";
 import { OriginSceneError } from "../scene/graph";
@@ -51,11 +52,6 @@ export const matchesStart = (
 
   return withinEdge(start.edge, start.distance, host, bounds, point);
 };
-
-/** Directed movement in CSS pixels required before a gesture captures. */
-const DEFAULT_THRESHOLD = 8;
-/** Ratio by which directed movement must exceed cross-axis movement. */
-const DEFAULT_AXIS_DOMINANCE = 1.15;
 
 /** The origin capabilities a recognizer needs. */
 export type RecognizerOrigin = Pick<UseOrigin, "context" | "begin">;
@@ -138,7 +134,8 @@ export class GestureRecognizer {
       session.last,
     );
     const dominance =
-      session.definition.recognition.axisDominance ?? DEFAULT_AXIS_DOMINANCE;
+      session.definition.recognition.axisDominance ??
+      originDefaults.axisDominance;
     const along = Math.abs(distance);
     if (distance > 0 && along >= crossDistance * dominance) {
       session.scroll = "ours";
@@ -364,9 +361,10 @@ export class GestureRecognizer {
     const { recognition } = session.definition;
     const { distance, crossDistance } = session.tracker.displacement(event);
     return (
-      distance >= (recognition.threshold ?? DEFAULT_THRESHOLD) &&
+      distance >= (recognition.threshold ?? originDefaults.threshold) &&
       distance >=
-        crossDistance * (recognition.axisDominance ?? DEFAULT_AXIS_DOMINANCE)
+        crossDistance *
+          (recognition.axisDominance ?? originDefaults.axisDominance)
     );
   }
 

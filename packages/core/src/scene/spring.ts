@@ -1,4 +1,5 @@
 import type { OriginSpring } from "../choreography";
+import { originDefaults } from "../defaults";
 import { clamp } from "../shared";
 
 /*
@@ -7,8 +8,6 @@ import { clamp } from "../shared";
  * easing on custom choreographies.
  */
 
-const DEFAULT_STIFFNESS = 280;
-const DEFAULT_DAMPING = 30;
 /** Fixed integration step, in seconds. */
 const STEP = 1 / 120;
 /** Frame durations are clamped to this range, in seconds. */
@@ -36,8 +35,10 @@ export const stepSpring = (
   elapsedMs: number,
   spring: OriginSpring = {},
 ): SpringState & { readonly done: boolean } => {
-  const stiffness = spring.stiffness ?? DEFAULT_STIFFNESS;
-  const damping = spring.damping ?? DEFAULT_DAMPING;
+  const {
+    stiffness = originDefaults.stiffness,
+    damping = originDefaults.damping,
+  } = spring;
   const elapsed = clamp(elapsedMs / 1000, MIN_FRAME, MAX_FRAME);
   const iterations = Math.max(1, Math.ceil(elapsed / STEP));
   const dt = elapsed / iterations;
