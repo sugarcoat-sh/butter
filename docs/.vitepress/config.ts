@@ -39,7 +39,13 @@ export default defineConfig({
         link: "https://butter.sugarcoat.sh/playground/",
       },
     ],
-    socialLinks: [{ icon: "github", link: repo }],
+    socialLinks: [
+      {
+        icon: "npm",
+        link: "https://www.npmjs.com/package/@sugarcoat.sh/butter",
+      },
+      { icon: "github", link: repo },
+    ],
     editLink: { pattern: `${repo}/edit/main/docs/:path` },
     sidebar: [
       {
