@@ -1,5 +1,5 @@
 # Checks every push and pull request. Pushes to main also deploy the
-# playground (demo/) to GitHub Pages.
+# website (demo/: landing page plus /playground/) to GitHub Pages.
 #
 # npm publishing of @sugarcoat.sh/butter
 #
@@ -58,7 +58,7 @@ jobs:
       - name: Unit tests
         run: npm test
 
-      - name: Build library and playground
+      - name: Build library and website
         run: npm run build
 
       - name: Check tree-shaking of the distributed library
@@ -88,7 +88,7 @@ jobs:
         run: npm run test:feel -w @sugarcoat.sh/butter
 
   pages-build:
-    name: Build playground for GitHub Pages
+    name: Build website for GitHub Pages
     needs: [check, browser]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -106,9 +106,9 @@ jobs:
       - name: Install
         run: npm ci
 
-      # The playground builds against the library source, so it shows this
+      # The website builds against the library source, so it shows this
       # commit's library.
-      - name: Build playground
+      - name: Build website
         run: npm run build -w demo
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
@@ -116,7 +116,7 @@ jobs:
           path: demo/dist
 
   pages-deploy:
-    name: Deploy playground to GitHub Pages
+    name: Deploy website to GitHub Pages
     needs: pages-build
     runs-on: ubuntu-latest
     timeout-minutes: 10

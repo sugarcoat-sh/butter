@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { generateCode } from "../playground/codegen";
-import { config } from "../playground/store";
+import { generateCode } from "../model/codegen";
+import { config } from "../model/store";
 
 const code = computed(() => generateCode(config));
 const copied = ref(false);

@@ -5,7 +5,7 @@ import type {
   OriginScene,
   OriginSceneNode,
 } from "@sugarcoat.sh/butter";
-import { backAction, pushAction } from "../playground/transition";
+import { backAction, pushAction } from "../model/transition";
 import { detailView } from "../screens/views";
 
 const props = defineProps<{ scene: OriginScene }>();

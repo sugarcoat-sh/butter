@@ -24,21 +24,21 @@ Start with the [package README](packages/core/README.md), then the
 
 ## Repository
 
-| Path                             | What                                               |
-| -------------------------------- | -------------------------------------------------- |
-| [`packages/core`](packages/core) | The `@sugarcoat.sh/butter` library                 |
-| [`demo`](demo)                   | Playground: tune a transition on a simulated phone |
-| [`docs`](docs)                   | Architecture notes                                 |
-| [`skills/butter`](skills/butter) | Agent skill for building with the library          |
+| Path                             | What                                                        |
+| -------------------------------- | ----------------------------------------------------------- |
+| [`packages/core`](packages/core) | The `@sugarcoat.sh/butter` library                          |
+| [`demo`](demo)                   | Website: landing page, and the playground at `/playground/` |
+| [`docs`](docs)                   | Architecture notes                                          |
+| [`skills/butter`](skills/butter) | Agent skill for building with the library                   |
 
 The repository is an npm workspace; one install at the root covers everything.
 
 ```sh
 npm install
-npm run dev          # playground with hot reload against the library source
-npm test             # library and playground tests
+npm run dev          # website and playground, hot reloading the library source
+npm test             # library and website tests
 npm run typecheck    # all workspaces
-npm run build        # library, then playground
+npm run build        # library, then website
 npm run format       # prettier
 ```
 
@@ -46,9 +46,18 @@ The library also has
 [real-browser feel tests](packages/core/tests/browser/README.md) and
 [benchmarks](packages/core/bench/README.md).
 
+## Website
+
+`demo/` is the project website, built with Butter itself. Every phone on the
+landing page (`index.html`, source in `demo/src/site`) is a live
+`OriginScene`: a hero driven by a scripted "ghost finger" through the public
+operation API until you grab it, a side-by-side with a CSS router transition,
+an annotated gesture builder, sheet, drawer, card-zoom and slide-to-pay
+patterns, and an X-ray of the retained view stack.
+
 ## Playground
 
-The playground edits one reactive transition config. The simulated phone runs a
+The playground (`/playground/`, source in `demo/src/playground`) edits one reactive transition config. The simulated phone runs a
 real `OriginScene` whose choreography and gestures read that config, so every
 change applies live, even to a transition you are halfway through. You can:
 
