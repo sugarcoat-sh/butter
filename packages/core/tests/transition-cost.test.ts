@@ -1,4 +1,11 @@
-import { createApp, defineComponent, h, nextTick, type Component } from "vue";
+import {
+  createApp,
+  defineComponent,
+  h,
+  nextTick,
+  type Component,
+  type ComponentOptions,
+} from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   back,
@@ -28,10 +35,11 @@ const view = (name: string): Component =>
     render: () => h("button", { "data-test-view": name }, name),
   });
 
-function mount(scene: Scene) {
+function mount(scene: Scene, mixin: ComponentOptions = {}) {
   const element = document.createElement("div");
   document.body.append(element);
   const app = createApp({ render: () => h(OriginScene, { scene }) });
+  app.mixin(mixin);
   apps.push(app);
   app.mount(element);
   return element;
@@ -149,6 +157,36 @@ describe("host measurement", () => {
 
   it("built-in presets opt out", () => {
     expect(slideLeft.measure).toBe(false);
+  });
+});
+
+describe("retained pages", () => {
+  it("do not re-render while other pages push and go back", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const scene = createOriginScene({ initial: originView(view("Page 0")) });
+    const updated: string[] = [];
+    mount(scene, {
+      updated() {
+        if (this.$options.name === "OriginNodeHost")
+          updated.push(this.node.key);
+      },
+    });
+    const top = () => scene.nodes.value.at(-1)!.key;
+    for (let index = 1; index <= 5; index += 1)
+      await scene.perform(
+        top(),
+        forward(originView(view(`Page ${index}`)), slideLeft),
+      );
+    await nextTick();
+    const retained = scene.nodes.value.slice(0, -1).map(({ key }) => key);
+    updated.length = 0;
+
+    await scene.perform(top(), forward(originView(view("Page 6")), slideLeft));
+    await scene.perform(top(), back(slideLeft));
+    await nextTick();
+
+    expect(updated.length).toBeGreaterThan(0);
+    expect(updated.filter((key) => retained.includes(key))).toEqual([]);
   });
 });
 

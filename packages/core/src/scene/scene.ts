@@ -373,6 +373,15 @@ class Scene implements OriginScene {
     Settlement
   >();
   /**
+   * One memoized public snapshot per node, so beginning or finishing an
+   * operation re-renders only the hosts it involves, however many pages are
+   * retained.
+   */
+  private readonly snapshots = new WeakMap<
+    SceneNodeRecord,
+    ComputedRef<OriginSceneNode>
+  >();
+  /**
    * One memoized effect set per operation. It recomputes only when that
    * operation's progress, phase, intent, rects, or the viewport change, so
    * nodes sharing an edge do not evaluate its choreography again.
@@ -392,16 +401,26 @@ class Scene implements OriginScene {
     );
     this.roots = this.graph.roots;
     this.nodes = computed(() =>
-      [...this.graph.nodes.values()].map((node) => ({
-        ...node,
-        history: this.graph.historyOf(node).map((entry) => entry.view),
-      })),
+      [...this.graph.nodes.values()].map((node) => this.snapshotOf(node)),
     );
     this.operations = computed(() =>
       [...this.graph.operations.values()].filter(
         (operation) => operation.phase !== "finished",
       ),
     );
+  }
+
+  /** A node's public snapshot: the same object until the node changes. */
+  private snapshotOf(node: SceneNodeRecord): OriginSceneNode {
+    let snapshot = this.snapshots.get(node);
+    if (!snapshot) {
+      snapshot = computed(() => ({
+        ...node,
+        history: this.graph.historyOf(node).map((entry) => entry.view),
+      }));
+      this.snapshots.set(node, snapshot);
+    }
+    return snapshot.value;
   }
 
   contextFor(nodeKey: string): OriginContext {
