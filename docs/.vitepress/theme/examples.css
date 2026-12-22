@@ -74,13 +74,8 @@
   align-self: flex-start;
   padding: 6px 12px;
   border-radius: 99px;
-  background: #ece4d4;
-  font-weight: 600;
-  transition: background 0.15s;
-}
-
-.demo-screen .cue.is-ready {
   background: #ffd65a;
+  font-weight: 600;
 }
 
 .demo-screen .sheet {

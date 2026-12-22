@@ -126,23 +126,28 @@ This is only smooth when the two animations mirror each other. `slideLeft` and
 
 ## Give feedback
 
-Three hooks tell you how a release would end. They run inside the touch itself,
-which is when browsers allow vibration:
+Four hooks follow a drag, so that you can show a label or make the phone vibrate:
 
-| Hook          | Runs when                              |
-| ------------- | -------------------------------------- |
-| `.onArm()`    | Letting go would now finish            |
-| `.onDisarm()` | Letting go would no longer finish      |
-| `.onCommit()` | The finger has lifted, and it finishes |
+| Hook          | Runs                                          |
+| ------------- | --------------------------------------------- |
+| `.onArm()`    | While dragging, when letting go would finish  |
+| `.onDisarm()` | While dragging, when letting go would not     |
+| `.onCommit()` | Once at the end, when the transition finishes |
+| `.onCancel()` | Once at the end, when the page springs back   |
 
 <Demo :view="ReleaseCue" hint="Pull left slowly, and change your mind before letting go." />
 
 <<< @/examples/gestures/ReleaseCue.vue
 
-`.onDisarm()` does not run when an armed drag is flicked back and cancelled, so
-this example also resets its label when the finger lifts.
+Every drag ends with exactly one `.onCommit()` or `.onCancel()`, and no other
+hook runs after it. Clear anything you showed in **both**, not in `.onDisarm()`,
+which stays silent when the finger lifts.
 
-For vibration on Android:
+A quick flick can finish without `.onArm()` ever running. A drag for which
+`.navigate()` returned `null` runs no hooks at all.
+
+The hooks run inside the touch itself, which is when browsers allow vibration.
+On Android:
 
 <<< @/examples/gestures/snippets.ts#haptics
 
