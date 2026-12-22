@@ -42,6 +42,7 @@ function pointer(
   clientX: number,
   timeStamp: number,
   pointerId = 1,
+  init: PointerEventInit = {},
 ) {
   const event = new PointerEvent(type, {
     bubbles: true,
@@ -53,6 +54,7 @@ function pointer(
     pointerId,
     clientX,
     clientY: 100,
+    ...init,
   });
   Object.defineProperty(event, "timeStamp", { value: timeStamp });
   return event;
@@ -142,6 +144,72 @@ describe("stuck gestures", () => {
       "parked",
       "active",
     ]);
+  });
+
+  // Chromium on macOS, when a mouse is let go while still moving: a move with
+  // no button held ends the capture, and the pointer-up may land elsewhere.
+  describe("when a move with no button held ends the capture", () => {
+    const letGo = { button: -1, buttons: 0 };
+    const logged = () => {
+      const events: string[] = [];
+      return {
+        events,
+        definition: gesture.to
+          .left()
+          .navigate(toTarget)
+          .onCommit(() => events.push("commit"))
+          .onCancel(() => events.push("cancel"))
+          .animate(motion),
+      };
+    };
+
+    it("commits a flick, once", async () => {
+      const { events, definition } = logged();
+      const { scene, host } = await mount(gestureHost(() => definition));
+      host.dispatchEvent(pointer("pointerdown", 190, 0));
+      for (const [x, time] of [
+        [180, 10],
+        [172, 20],
+        [164, 30],
+      ] as const) {
+        host.dispatchEvent(pointer("pointermove", x, time));
+        await flush();
+      }
+      host.dispatchEvent(pointer("lostpointercapture", 156, 38, 1, letGo));
+      expect(events).toEqual(["commit"]);
+      host.dispatchEvent(pointer("pointermove", 156, 38, 1, letGo));
+      host.dispatchEvent(pointer("pointerup", 156, 45));
+      await flush();
+      expect(events).toEqual(["commit"]);
+      expect(scene.nodes.value.map((node) => node.state)).toEqual([
+        "parked",
+        "active",
+      ]);
+    });
+
+    it("cancels a short, slow drag", async () => {
+      const { events, definition } = logged();
+      const { scene, host } = await mount(gestureHost(() => definition));
+      host.dispatchEvent(pointer("pointerdown", 190, 0));
+      host.dispatchEvent(pointer("pointermove", 180, 1000));
+      await flush();
+      host.dispatchEvent(pointer("lostpointercapture", 178, 2000, 1, letGo));
+      await flush();
+      expect(events).toEqual(["cancel"]);
+      expect(scene.nodes.value).toHaveLength(1);
+    });
+  });
+
+  it("cancels when WebKit reports the capture lost, with no details", async () => {
+    const { scene, host } = await mount(gestureHost(() => definition));
+    await dragLeft(host);
+    // WebKit leaves the position and buttons at 0 even while one is held.
+    host.dispatchEvent(
+      pointer("lostpointercapture", 0, 120, 1, { button: 0, buttons: 0 }),
+    );
+    await flush();
+    expect(scene.operations.value).toHaveLength(0);
+    expect(scene.nodes.value).toHaveLength(1);
   });
 
   it("cancels a stale gesture when a new primary pointer goes down", async () => {

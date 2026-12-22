@@ -99,9 +99,11 @@ interface PointerSession {
  *    operation, while a declined one closes the session. Every later move
  *    updates the operation's progress.
  * 3. **up**: the session closes and the operation finishes, using the
- *    definition's `.complete()` predicate when present.
- * 4. **cancel**: pointer-cancel, lost pointer capture, a new primary
- *    pointer-down, or disposal closes the session and cancels its operation.
+ *    definition's `.complete()` predicate when present. A move with no button
+ *    held that ends the pointer capture is an up too.
+ * 4. **cancel**: pointer-cancel, pointer capture lost any other way, a new
+ *    primary pointer-down, or disposal closes the session and cancels its
+ *    operation.
  *
  * Once an operation has begun, 3 and 4 both end by running either the commit
  * or the cancel hooks. No hook of that session runs after them.
@@ -278,15 +280,23 @@ export class GestureRecognizer {
   }
 
   /**
-   * The host lost pointer capture without a pointer-up; cancel like
-   * pointer-cancel. The event bubbles, and taking capture makes the touched
-   * child lose its implicit touch capture, so only the host's own loss counts.
+   * The host lost pointer capture without a pointer-up.
+   *
+   * If a move with no button held took it, the pointer was let go: Chromium on
+   * macOS labels a move with the buttons held when it handles the move, so a
+   * mouse still moving as its button comes up ends its own capture, and the
+   * pointer-up may never reach this host. Otherwise something else took the
+   * pointer; cancel like pointer-cancel.
+   *
+   * The event bubbles, and taking capture makes the touched child lose its
+   * implicit touch capture, so only the host's own loss counts.
    */
   pointerCaptureLost(event: PointerEvent): Promise<void> {
     const session = this.sessionFor(event);
-    return session && event.target === session.host
-      ? this.abandon()
-      : Promise.resolve();
+    if (!session || event.target !== session.host) return Promise.resolve();
+    // `button` is -1 on a move. WebKit leaves both fields 0 however it was lost.
+    const letGo = event.button === -1 && event.buttons === 0;
+    return letGo ? this.pointerUp(event) : this.abandon();
   }
 
   pointerCancel(): Promise<void> {

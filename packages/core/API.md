@@ -625,7 +625,9 @@ pointer was released or cancelled, the stale result is discarded.
 
 A captured gesture is cancelled, never left mid-transition, when its pointer
 ends without a pointer-up: on `pointercancel`, on `lostpointercapture`, when a
-new primary pointer goes down, or when the component unmounts.
+new primary pointer goes down, or when the component unmounts. The exception is
+a mouse let go while still moving: Chromium on macOS can end its capture with a
+move that has no button held, before the pointer-up. That counts as the release.
 
 Before recognition nothing is captured, so a mouse or pen released outside the
 host never delivers `pointerup` to it. A later move with no buttons pressed
