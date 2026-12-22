@@ -68,9 +68,10 @@ function installFrames() {
   };
 }
 
+/** Let pending promises and Vue flushes run. `setImmediate` skips timer delays. */
 async function flush(rounds = 4) {
   for (let i = 0; i < rounds; i += 1)
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await new Promise<void>((resolve) => setImmediate(resolve));
 }
 
 const component = (name: string): Component =>
