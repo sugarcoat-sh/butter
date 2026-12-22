@@ -8,9 +8,10 @@ mounted until a committed back operation pops the newer entry.
 It does not install a router, resolve URLs, or select a globally active view.
 Vue 3.5 or newer is the only peer dependency.
 
-The complete function, component, option, and type reference is in
-[API.md](./API.md). The internal model is described in
-[docs/architecture.md](../../docs/architecture.md) in the repository.
+**[Documentation](https://butter.sugarcoat.sh/docs/)** ·
+[API reference](https://butter.sugarcoat.sh/docs/api/) ·
+[Playground](https://butter.sugarcoat.sh/playground/) ·
+[How it works](https://butter.sugarcoat.sh/docs/architecture)
 
 ## Install
 
@@ -25,17 +26,6 @@ import "@sugarcoat.sh/butter/style.css";
 The repository has an agent skill at
 [`skills/butter`](../../skills/butter/SKILL.md) describing how to build with
 the library.
-
-## Playground
-
-The repository's website (`demo/`) includes an interactive playground at
-`/playground/`: tune a transition and its gestures, try it on a simulated
-phone, scrub it frame by frame, and copy the generated code. From the
-repository root:
-
-```sh
-npm run dev
-```
 
 ## Basic usage
 

@@ -4,6 +4,7 @@
   "description": "Routeless, component-owned scene transitions and gesture recognition for Vue 3.",
   "type": "module",
   "license": "MIT",
+  "homepage": "https://butter.sugarcoat.sh/docs/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sugarcoat-sh/butter.git",

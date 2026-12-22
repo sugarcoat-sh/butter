@@ -19,8 +19,10 @@ import {
 import "@sugarcoat.sh/butter/style.css";
 ```
 
-Start with the [package README](packages/core/README.md), then the
-[API reference](packages/core/API.md). When upgrading, follow the
+**[Read the documentation](https://butter.sugarcoat.sh/docs/)**, or go straight to
+[getting started](https://butter.sugarcoat.sh/docs/guide/getting-started), the
+[API reference](https://butter.sugarcoat.sh/docs/api/), or the
+[playground](https://butter.sugarcoat.sh/playground/). When upgrading, follow the
 [migration guides](docs/migrations).
 
 ## Repository
