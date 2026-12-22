@@ -359,6 +359,36 @@ describe("progress", () => {
     tracker.sample({ clientX: 80, clientY: 0, timeStamp: 300 });
     expect(tracker.velocity).toBe(0);
   });
+
+  it.each([0, 100, 500, 1500, 5000])(
+    "measures a flick after a %ims pause like any other",
+    (pause) => {
+      const flick = (steps: readonly number[]) => {
+        const tracker = new DirectionalTracker(
+          "left",
+          { clientX: 390, clientY: 0, timeStamp: 0 },
+          390,
+        );
+        // A slow pull to 60%, and nothing at all while the finger rests.
+        for (let i = 1; i <= 20; i += 1)
+          tracker.sample({
+            clientX: 390 - (234 * i) / 20,
+            clientY: 0,
+            timeStamp: i * 40,
+          });
+        steps.forEach((x, i) =>
+          tracker.sample({
+            clientX: 156 + x,
+            clientY: 0,
+            timeStamp: 800 + pause + (i + 1) * 12,
+          }),
+        );
+        return tracker.velocity;
+      };
+      expect(flick([20, 45, 70, 95])).toBeLessThan(-1);
+      expect(flick([-20, -45, -70, -95])).toBeGreaterThan(1);
+    },
+  );
 });
 
 describe("springs", () => {
