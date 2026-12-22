@@ -6,9 +6,10 @@ import type { UseOrigin } from "../scene/origin";
 import type { OriginContext, OriginOperationHandle } from "../scene/types";
 import { clamp01, measureRect, warn, type OriginRect } from "../shared";
 import {
-  isAtScrollEdge,
+  admitsScrollEdge,
   pointOf,
   resolveProgressDistance,
+  scrollerElement,
   withinEdge,
 } from "./geometry";
 import { sharesScroll } from "./touch-action";
@@ -48,7 +49,11 @@ export const matchesStart = (
   if (start.kind === "when")
     return start.predicate({ event, origin, host, bounds, point });
   if (start.kind === "scroll-edge")
-    return isAtScrollEdge(start.scroller, start.edge, host);
+    return admitsScrollEdge(
+      scrollerElement(start.scroller, host),
+      start.edge,
+      event.target as Node | null,
+    );
 
   return withinEdge(start.edge, start.distance, host, bounds, point);
 };

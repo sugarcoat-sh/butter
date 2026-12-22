@@ -39,17 +39,18 @@ const PAN_OF: Record<OriginGestureDirection, PanDirection> = {
  * - a gesture that owns its axis removes that axis (`pan-y` remains for a
  *   horizontal gesture);
  * - a gesture sharing its axis with a scroller (`.from.scrollEdge()`) removes
- *   only the one pan its finger direction would start, and only while the
- *   scroller is at its edge (`pan-x pan-down` for drag-down at the top), the
- *   pull-to-refresh pattern from the Pointer Events specification.
+ *   only the one pan its finger direction would start, and only where it
+ *   admits a touch: in the scroller at its edge, or outside the scroller
+ *   (`pan-x pan-down` for drag-down at the top). This is the pull-to-refresh
+ *   pattern from the Pointer Events specification.
  *
- * @param atEdge - Whether a scroll-edge definition's scroller is at its edge.
+ * @param admits - Whether a scroll-edge definition would admit a touch.
  * @param directional - Whether directional pan values are supported; without
  * them, shared axes stay fully pannable and `onTouchmove` claims touches.
  */
 export const touchActionFor = (
   definitions: Iterable<Pick<OriginGestureDefinition, "direction" | "start">>,
-  atEdge: (
+  admits: (
     definition: Pick<OriginGestureDefinition, "start">,
   ) => boolean = () => false,
   directional = supportsDirectionalPan(),
@@ -59,7 +60,7 @@ export const touchActionFor = (
   for (const definition of definitions) {
     any = true;
     if (definition.start.kind === "scroll-edge") {
-      if (directional && atEdge(definition))
+      if (directional && admits(definition))
         pans.delete(PAN_OF[definition.direction]);
       continue;
     }

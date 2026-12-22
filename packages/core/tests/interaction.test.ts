@@ -202,11 +202,15 @@ describe("scroll edges", () => {
     it("reserves only the dismiss pan while the list is at the top", async () => {
       const { host, scrollTo } = await mountWithScroller(0);
       // Dragging up still scrolls natively; dragging down is the gesture's.
-      expect(host.style.touchAction).toBe("pan-x pan-down");
+      const inList = () =>
+        scroller.value!.style.getPropertyValue("--butter-touch-action");
+      expect(inList()).toBe("pan-x pan-down");
       await scrollTo(120);
-      expect(host.style.touchAction).toBe("manipulation");
-      await scrollTo(0);
+      expect(inList()).toBe("manipulation");
+      // Around the list nothing scrolls, so the gesture keeps its pan there.
       expect(host.style.touchAction).toBe("pan-x pan-down");
+      await scrollTo(0);
+      expect(inList()).toBe("pan-x pan-down");
     });
 
     it("never blocks touchmove", async () => {
@@ -227,11 +231,20 @@ describe("scroll edges", () => {
     });
 
     it("leaves a scrolled list to scroll", async () => {
-      const scrolled = await mountWithScroller(120);
-      scrolled.host.dispatchEvent(pointer("pointerdown", 100, 100, 0));
-      scrolled.host.dispatchEvent(pointer("pointermove", 100, 140, 16));
+      const { scene } = await mountWithScroller(120);
+      const list = scroller.value!;
+      list.dispatchEvent(pointer("pointerdown", 100, 100, 0));
+      list.dispatchEvent(pointer("pointermove", 100, 140, 16));
       await flush();
-      expect(scrolled.scene.operations.value).toHaveLength(0);
+      expect(scene.operations.value).toHaveLength(0);
+    });
+
+    it("starts outside a scrolled list, such as on a sheet's header", async () => {
+      const { scene, host } = await mountWithScroller(120);
+      host.dispatchEvent(pointer("pointerdown", 100, 20, 0));
+      host.dispatchEvent(pointer("pointermove", 100, 60, 16));
+      await flush();
+      expect(scene.operations.value).toHaveLength(1);
     });
   });
 
@@ -252,6 +265,22 @@ describe("scroll edges", () => {
       atTop.host.dispatchEvent(pointer("pointermove", 100, 140, 32));
       await flush();
       expect(atTop.scene.operations.value).toHaveLength(1);
+    });
+
+    it("claims a pull outside a scrolled list, but not in it", async () => {
+      const { scene, host } = await mountWithScroller(120);
+      const pull = async (target: HTMLElement) => {
+        target.dispatchEvent(pointer("pointerdown", 100, 20, 0));
+        target.dispatchEvent(pointer("pointermove", 100, 38, 16));
+        const move = touchmove();
+        target.dispatchEvent(move);
+        target.dispatchEvent(pointer("pointerup", 100, 38, 1000));
+        await flush();
+        return move.defaultPrevented;
+      };
+      expect(await pull(scroller.value!)).toBe(false);
+      expect(await pull(host)).toBe(true);
+      expect(scene.operations.value).toHaveLength(0);
     });
 
     it("lets an upward drag at the top scroll the list", async () => {

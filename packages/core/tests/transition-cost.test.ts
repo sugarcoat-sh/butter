@@ -114,13 +114,13 @@ describe("useOriginGesture host", () => {
   it("finds a selector's scroller in the element, also after it is replaced", async () => {
     const { element, tag } = mountHost(pullDown(".list"));
     const scrollTo = async (scrollTop: number) => {
-      const list = element.value!.querySelector(".list")!;
+      const list = element.value!.querySelector<HTMLElement>(".list")!;
       list.scrollTop = scrollTop;
       list.dispatchEvent(new Event("scroll"));
       await nextTick();
-      return element.value!.style.touchAction;
+      return list.style.getPropertyValue("--butter-touch-action");
     };
-    // Only at the top does the gesture claim the downward pull.
+    // Only at the top does the gesture claim a downward pull in the list.
     expect(await scrollTo(0)).toBe("pan-x pan-down");
     expect(await scrollTo(50)).toBe("manipulation");
 

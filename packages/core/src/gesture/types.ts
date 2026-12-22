@@ -82,8 +82,9 @@ export type OriginGestureStart =
     }
   | {
       /**
-       * Recognize pointer-down while a scroller is at one edge. The gesture
-       * shares its axis with that scroller's native scrolling.
+       * Recognize pointer-down in a scroller while it is at one edge, or
+       * anywhere outside it. The gesture shares its axis with that scroller's
+       * native scrolling.
        */
       readonly kind: "scroll-edge";
       /** The scroll container that shares the axis. */
@@ -315,9 +316,10 @@ export interface OriginGestureFromBuilder {
   /** Admit pointer-down when a synchronous application predicate succeeds. */
   when(predicate: OriginGestureStartPredicate): OriginGestureFromSelection;
   /**
-   * Admit pointer-down only while `scroller` is scrolled to `edge`, for
-   * example drag-down-to-dismiss only at the top of a list. Movement the
-   * other way is left to the scroller. See {@link atScrollEdge}.
+   * Share an axis with `scroller`: inside it, admit pointer-down only while it
+   * is scrolled to `edge`; elsewhere on the host, always. A sheet can then be
+   * pulled down by its header at any time, and by its list only from the top.
+   * Movement the other way is left to the scroller.
    */
   scrollEdge(
     scroller: OriginGestureScroller,

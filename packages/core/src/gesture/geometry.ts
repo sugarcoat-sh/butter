@@ -131,19 +131,23 @@ export const resolveProgressDistance = (
   );
 };
 
+/** The element `scroller` names, or `null` while it is not mounted. */
+export const scrollerElement = (
+  scroller: OriginGestureScroller,
+  host: HTMLElement | null,
+): Element | null =>
+  (typeof scroller === "string"
+    ? host?.querySelector(scroller)
+    : toValue(scroller)) ?? null;
+
 /**
- * Whether `scroller` is scrolled all the way to `edge`. A scroller that is
+ * Whether `element` is scrolled all the way to `edge`. A scroller that is
  * missing (not yet mounted) counts as at the edge.
  */
 export const isAtScrollEdge = (
-  scroller: OriginGestureScroller,
+  element: Element | null,
   edge: OriginGestureEdge,
-  host: HTMLElement,
 ): boolean => {
-  const element =
-    typeof scroller === "string"
-      ? host.querySelector(scroller)
-      : toValue(scroller);
   if (!element) return true;
   const { scrollTop, scrollLeft, scrollHeight, scrollWidth } = element;
   const { clientHeight, clientWidth } = element;
@@ -158,6 +162,16 @@ export const isAtScrollEdge = (
       return scrollLeft + clientWidth >= scrollWidth - 1;
   }
 };
+
+/**
+ * Whether a `.from.scrollEdge()` gesture may take a touch on `target`. Inside
+ * its scroller only at the edge; elsewhere always, as nothing scrolls there.
+ */
+export const admitsScrollEdge = (
+  scroller: Element | null,
+  edge: OriginGestureEdge,
+  target: Node | null,
+): boolean => !scroller?.contains(target) || isAtScrollEdge(scroller, edge);
 
 /** Whether `point` lies within `distance` of one side of the host. */
 export const withinEdge = (

@@ -4,12 +4,13 @@ import {
   shallowRef,
   toValue,
   triggerRef,
+  watchPostEffect,
   type ComputedRef,
   type MaybeRefOrGetter,
   type VNode,
 } from "vue";
 import { useOrigin } from "../scene/origin";
-import { isAtScrollEdge } from "./geometry";
+import { admitsScrollEdge, scrollerElement } from "./geometry";
 import { GestureRecognizer } from "./recognizer";
 import {
   sharesScroll,
@@ -17,6 +18,9 @@ import {
   touchActionFor,
 } from "./touch-action";
 import type { OriginGestureBinding, OriginGestureDefinition } from "./types";
+
+/** Inherited `touch-action`, which the package stylesheet applies. */
+const TOUCH_ACTION = "--butter-touch-action";
 
 /**
  * Recognize one or more gestures on an element of the calling component.
@@ -27,9 +31,9 @@ import type { OriginGestureBinding, OriginGestureDefinition } from "./types";
  * Recognition is local to that element. There is no application-wide gesture
  * table and no lookup of a currently active view.
  *
- * Interactive controls and anything inside
- * `[data-origin-gesture="ignore"]` are ignored automatically, and native
- * scrolling keeps every pan that no gesture needs.
+ * Form controls and anything inside `[data-origin-gesture="ignore"]` never
+ * start a gesture; `data-origin-gesture="allow"` lets a form control start
+ * one. Native scrolling keeps every pan that no gesture needs.
  *
  * @param gestures - One builder result or a list, or a ref or getter returning
  * either. A change, including of the list's length, applies from the next
@@ -90,19 +94,50 @@ export function useOriginGesture(
   // Bumped by scroll events; touch-action re-reads scroll edges on change.
   const scrolled = shallowRef(0);
   const directional = supportsDirectionalPan();
-  const atEdge = ({ start }: Pick<OriginGestureDefinition, "start">) => {
-    if (start.kind !== "scroll-edge") return false;
-    // Until the host mounts, a selector has nothing to search.
-    if (!host.value && typeof start.scroller === "string") return true;
-    return isAtScrollEdge(start.scroller, start.edge, host.value!);
+  /** `touch-action` for touches that land in `area`. */
+  const touchActionIn = (area: HTMLElement | null) => {
+    void scrolled.value;
+    return touchActionFor(
+      definitions(),
+      ({ start }) =>
+        start.kind === "scroll-edge" &&
+        admitsScrollEdge(
+          scrollerElement(start.scroller, host.value),
+          start.edge,
+          area,
+        ),
+      directional,
+    );
   };
   // A string, so hosts re-render only when touch-action actually changes,
   // never merely because something scrolled.
-  const touchAction = computed(() => {
-    void scrolled.value;
-    return touchActionFor(definitions(), atEdge, directional);
-  });
+  const touchAction = computed(() => touchActionIn(host.value));
   const sharesScrollAxis = computed(() => definitions().some(sharesScroll));
+
+  // A scroller inside the host scrolls freely while away from its edge, though
+  // the host around it still belongs to the gesture. The package stylesheet
+  // applies this property to the scroller and everything in it.
+  let scrollers = new Map<HTMLElement, string>();
+  watchPostEffect(() => {
+    const next = new Map<HTMLElement, string>();
+    if (directional)
+      for (const { start } of definitions()) {
+        if (start.kind !== "scroll-edge") continue;
+        const scroller = scrollerElement(start.scroller, host.value);
+        if (
+          scroller instanceof HTMLElement &&
+          scroller !== host.value &&
+          host.value?.contains(scroller)
+        )
+          next.set(scroller, touchActionIn(scroller));
+      }
+    for (const scroller of scrollers.keys())
+      if (!next.has(scroller)) scroller.style.removeProperty(TOUCH_ACTION);
+    for (const [scroller, value] of next)
+      if (scrollers.get(scroller) !== value)
+        scroller.style.setProperty(TOUCH_ACTION, value);
+    scrollers = next;
+  });
 
   const always = {
     onPointerdown: (event: PointerEvent) => {
@@ -149,7 +184,7 @@ export function useOriginGesture(
       touchAction: touchAction.value,
       // Inherited by descendants through the package stylesheet, so nested
       // scroll containers (where browsers restart touch-action) keep it too.
-      "--butter-touch-action": touchAction.value,
+      [TOUCH_ACTION]: touchAction.value,
     },
     ...always,
     // Only gestures that share an axis with scrolling watch their scroller.

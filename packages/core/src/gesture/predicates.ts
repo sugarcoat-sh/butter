@@ -1,4 +1,4 @@
-import { isAtScrollEdge, withinEdge } from "./geometry";
+import { isAtScrollEdge, scrollerElement, withinEdge } from "./geometry";
 import type {
   OriginGestureCompletionPredicate,
   OriginGestureDistance,
@@ -12,7 +12,7 @@ import type {
  * they combine with anyOf() and allOf():
  *
  *   gesture.from
- *     .when(anyOf(startedIn(".sheet-handle"), atScrollEdge(list, "top")))
+ *     .when(anyOf(startedIn(".handle"), nearEdge("top", 48)))
  *     .to.down()
  */
 
@@ -34,6 +34,9 @@ export const nearEdge =
 /**
  * Admit pointer-down while `scroller` is scrolled all the way to `edge`.
  * A scroller that is missing (not yet mounted) counts as at the edge.
+ *
+ * `.from.when()` gestures take their whole axis from native scrolling. For a
+ * gesture along the scroller's own axis, use `.from.scrollEdge()`.
  */
 export const atScrollEdge =
   (
@@ -41,7 +44,7 @@ export const atScrollEdge =
     edge: OriginGestureEdge,
   ): OriginGestureStartPredicate =>
   ({ host }) =>
-    isAtScrollEdge(scroller, edge, host);
+    isAtScrollEdge(scrollerElement(scroller, host), edge);
 
 /**
  * Pass when any of `predicates` does. Combines start predicates for
