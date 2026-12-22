@@ -31,22 +31,7 @@ const close = () => origin.perform(back(shrink)).catch(() => false);
 </script>
 
 <template>
-  <article
-    :ref="
-      (el) => {
-        page = el as HTMLElement | null;
-        dismiss.ref(el);
-      }
-    "
-    class="zoom-detail"
-    :style="dismiss.style"
-    v-bind="dismiss.listeners"
-    @pointerdown="dismiss.onPointerdown"
-    @pointermove="dismiss.onPointermove"
-    @pointerup="dismiss.onPointerup"
-    @pointercancel="dismiss.onPointercancel"
-    @lostpointercapture="dismiss.onLostpointercapture"
-  >
+  <article ref="page" class="zoom-detail" v-bind="dismiss">
     <div class="zoom-photo photo" :style="{ '--hue': item.hue }">
       <span class="photo-emoji">{{ item.emoji }}</span>
     </div>

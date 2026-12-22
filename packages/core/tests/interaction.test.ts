@@ -25,8 +25,8 @@ import {
   type OriginGestureDefinition,
   type OriginGestureStartContext,
 } from "../src";
-import { DirectionalTracker } from "../src/gesture/recognizer";
-import { stepSpring } from "../src/scene/scene";
+import { DirectionalTracker } from "../src/gesture/tracker";
+import { stepSpring } from "../src/scene/spring";
 
 const apps: Array<ReturnType<typeof createApp>> = [];
 afterEach(() => {
@@ -342,7 +342,7 @@ describe("progress", () => {
     const tracker = new DirectionalTracker(
       "right",
       { clientX: 0, clientY: 0, timeStamp: 0 },
-      () => 100,
+      100,
     );
     // Steady 1px/ms with one jittery, late sample.
     for (const [x, t] of [

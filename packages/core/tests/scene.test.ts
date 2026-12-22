@@ -9,7 +9,6 @@ import {
 } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  above,
   back,
   createOriginScene,
   defineOriginChoreography,
@@ -17,7 +16,8 @@ import {
   OriginScene,
   originView,
   replace,
-  under,
+  useOrigin,
+  type UseOrigin,
 } from "../src";
 
 const mountedApps: Array<ReturnType<typeof createApp>> = [];
@@ -67,9 +67,9 @@ describe("origin-relative scene graph", () => {
     const scene = createOriginScene({ initial: x });
     const xKey = scene.nodes.value[0]!.key;
 
-    const xy = await scene.begin(xKey, above(y, layeredMotion));
+    const xy = await scene.begin(xKey, forward(y, layeredMotion));
     xy.update(0.5);
-    const yz = await scene.begin(xy.targetKey, above(z, layeredMotion));
+    const yz = await scene.begin(xy.targetKey, forward(z, layeredMotion));
     yz.update(0.25);
 
     /*
@@ -102,12 +102,18 @@ describe("origin-relative scene graph", () => {
     const xKey = scene.nodes.value[0]!.key;
     const xy = await scene.begin(
       xKey,
-      above(originView(component("Y"), undefined, { key: "y" }), layeredMotion),
+      forward(
+        originView(component("Y"), undefined, { key: "y" }),
+        layeredMotion,
+      ),
     );
     xy.update(0.8);
     const yz = await scene.begin(
       xy.targetKey,
-      above(originView(component("Z"), undefined, { key: "z" }), layeredMotion),
+      forward(
+        originView(component("Z"), undefined, { key: "z" }),
+        layeredMotion,
+      ),
     );
     yz.update(0.6);
 
@@ -171,11 +177,11 @@ describe("origin-relative scene graph", () => {
 
     const xy = await scene.begin(
       scene.nodes.value[0]!.key,
-      above(originView(Y, undefined, { key: "y" }), layeredMotion),
+      forward(originView(Y, undefined, { key: "y" }), layeredMotion),
     );
     const yz = await scene.begin(
       xy.targetKey,
-      above(originView(Z, undefined, { key: "z" }), layeredMotion),
+      forward(originView(Z, undefined, { key: "z" }), layeredMotion),
     );
     await nextTick();
     expect(yMounts).toBe(1);
@@ -298,13 +304,10 @@ describe("origin-relative scene graph", () => {
     const y = originView(component("Y"), undefined, { key: "y" });
     const scene = createOriginScene({ initial: x });
     const xKey = scene.nodes.value[0]!.key;
-    const xy = await scene.begin(xKey, above(y, layeredMotion));
+    const xy = await scene.begin(xKey, forward(y, layeredMotion));
     await xy.finish({ commit: true, animate: false });
 
-    const yx = await scene.begin(
-      xy.targetKey,
-      under(x, layeredMotion, { history: "back" }),
-    );
+    const yx = await scene.begin(xy.targetKey, back(layeredMotion));
     expect(yx.targetKey).toBe(xKey);
     await yx.cancel({ animate: false });
 
@@ -526,19 +529,59 @@ describe("origin-relative scene graph", () => {
     expect(scene.styleForNode(pageKey).transform).toBe("none");
   });
 
+  it("renders a div, or the tag it is given", () => {
+    const scene = createOriginScene({ initial: originView(component("X")) });
+    for (const [as, tag] of [
+      [undefined, "DIV"],
+      ["main", "MAIN"],
+    ]) {
+      const root = document.createElement("div");
+      const app = createApp({ render: () => h(OriginScene, { scene, as }) });
+      mountedApps.push(app);
+      app.mount(root);
+      expect(root.querySelector(".butter-scene")!.tagName).toBe(tag);
+    }
+  });
+
+  it("reports a connected push at rest as resting", async () => {
+    const phases: string[] = [];
+    const scene = createOriginScene({
+      initial: originView(component("Page"), undefined, { key: "page" }),
+    });
+    const pageKey = scene.nodes.value[0]!.key;
+    const open = await scene.begin(
+      pageKey,
+      forward(
+        originView(component("Drawer")),
+        defineOriginChoreography({
+          persistAtRest: true,
+          effects: ({ phase, progress }) => {
+            phases.push(phase);
+            return { source: { transform: `translateX(${progress}px)` } };
+          },
+        }),
+      ),
+    );
+    await open.finish({ commit: true, animate: false });
+    expect(scene.styleForNode(pageKey).transform).toBe("translateX(1px)");
+    expect(phases.at(-1)).toBe("resting");
+
+    // Its handle no longer moves it, and still reports how it ended.
+    open.update(0.2);
+    expect(scene.styleForNode(pageKey).transform).toBe("translateX(1px)");
+    await expect(open.finish({ commit: false })).resolves.toBe(true);
+  });
+
   it("hands an immediate back gesture from a settling push to the same instances", async () => {
     const x = originView(component("X"), undefined, { key: "x" });
     const y = originView(component("Y"), undefined, { key: "y" });
     const scene = createOriginScene({ initial: x });
     const xKey = scene.nodes.value[0]!.key;
-    const xy = await scene.begin(xKey, above(y, layeredMotion));
+    const xy = await scene.begin(xKey, forward(y, layeredMotion));
     xy.update(0.8, 1);
 
     const forwardSettlement = xy.finish({ commit: true });
-    const yx = await scene.begin(
-      xy.targetKey,
-      under(x, layeredMotion, { history: "back" }),
-    );
+    const yx = await scene.begin(xy.targetKey, back(layeredMotion));
     expect(yx.targetKey).toBe(xKey);
     await yx.finish({ commit: true, animate: false });
     await forwardSettlement;
@@ -547,5 +590,58 @@ describe("origin-relative scene graph", () => {
     expect(scene.nodes.value.map((node) => [node.key, node.state])).toEqual([
       [xKey, "active"],
     ]);
+  });
+
+  it("tryPerform() ignores a second tap but not a mistake", async () => {
+    let origin!: UseOrigin;
+    const Page = defineComponent({
+      setup() {
+        origin = useOrigin();
+        return () => h("div");
+      },
+    });
+    const scene = createOriginScene({ initial: originView(Page) });
+    const app = createApp({ render: () => h(OriginScene, { scene }) });
+    mountedApps.push(app);
+    app.mount(document.createElement("div"));
+
+    // Nothing to go back to: a bug in the page, so it is not swallowed.
+    await expect(origin.tryPerform(back(layeredMotion))).rejects.toMatchObject({
+      code: "no-previous-entry",
+    });
+
+    const open = () => forward(originView(component("Y")), layeredMotion);
+    const held = await origin.begin(open());
+    await expect(origin.tryPerform(open())).resolves.toBe(false);
+    await expect(origin.perform(open())).rejects.toMatchObject({
+      code: "origin-busy",
+    });
+    await held.cancel({ animate: false });
+
+    expect(scene.nodes.value).toHaveLength(1);
+  });
+
+  it("resolves every release of an operation with its one final outcome", async () => {
+    const scene = createOriginScene({
+      initial: originView(component("X"), undefined, { key: "x" }),
+    });
+    const xKey = scene.nodes.value[0]!.key;
+    const xy = await scene.begin(
+      xKey,
+      forward(originView(component("Y")), layeredMotion),
+    );
+    xy.update(0.8, 1);
+
+    // Released, caught again, then finalized by a back that passes through it.
+    const released = xy.finish({ commit: true });
+    xy.update(0.9);
+    const yx = await scene.begin(xy.targetKey, back(layeredMotion));
+
+    await expect(released).resolves.toBe(true);
+    // Releasing it again later reports what happened rather than `false`.
+    await expect(xy.finish({ commit: false })).resolves.toBe(true);
+
+    await yx.cancel({ animate: false });
+    expect(scene.operations.value).toHaveLength(0);
   });
 });

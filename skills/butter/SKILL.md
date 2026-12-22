@@ -55,8 +55,10 @@ that owns the interaction:
   current entry on commit.
 - Use `replace()` for one-way completion flows that must skip the current entry
   on future Back.
-- Use `above()` and `under()` only for stacking; they do not imply direction.
-- Use `origin.perform(action)` for buttons and commands.
+- Pass `{ placement: "above" | "under" }` to those helpers only for stacking;
+  it does not imply direction.
+- Use `origin.tryPerform(action)` for buttons: it ignores taps while the page is
+  still busy. `origin.perform(action)` rejects them, for code that must know.
 - Use an intent without choreography in `.navigate()`, then attach visual
   behavior with `.animate()`.
 

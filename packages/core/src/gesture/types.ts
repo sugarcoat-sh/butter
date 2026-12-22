@@ -1,14 +1,12 @@
-import type { CSSProperties, MaybeRefOrGetter } from "vue";
+import type { CSSProperties, MaybeRefOrGetter, VNode } from "vue";
 import type { OriginChoreography } from "../choreography";
 import type { OriginNavigationIntent } from "../navigation";
 import type { OriginContext } from "../scene/types";
 import type { OriginRect } from "../shared";
-import { isAtScrollEdge, withinEdge } from "./recognizer";
 
 /*
- * What a gesture is: the public gesture types, component props, and the
- * immutable builder that produces executable definitions. Running them is
- * the recognizer's job.
+ * The public vocabulary of gestures: definitions, builder stages, contexts,
+ * bindings, and component props.
  */
 
 /** Direction in which pointer movement advances operation progress. */
@@ -150,7 +148,11 @@ export interface OriginGestureCompletionContext {
   readonly origin: OriginContext;
   /** Recognized movement direction. */
   readonly direction: OriginGestureDirection;
-  /** Normalized directed distance, clamped to `0..1`. */
+  /**
+   * How much of the way still to go the finger has covered, `0..1`: the
+   * directed distance divided by the gesture distance. When the gesture caught
+   * a page part-way through a transition, only the part left counts.
+   */
   readonly progress: number;
   /** Latest normalized progress units per second. */
   readonly velocity: number;
@@ -221,11 +223,11 @@ export interface OriginGestureDefinition {
   /** Visual routine paired with the navigation intent. */
   readonly choreography: OriginChoreography;
   /** Handlers run, in order, when a release commits. See `.onCommit()`. */
-  readonly commitHandlers?: readonly OriginGestureCommitHandler[];
+  readonly commitHandlers: readonly OriginGestureCommitHandler[];
   /** Handlers run when a drag starts to qualify to commit. See `.onArm()`. */
-  readonly armHandlers?: readonly OriginGestureCommitHandler[];
+  readonly armHandlers: readonly OriginGestureCommitHandler[];
   /** Handlers run when a drag stops qualifying to commit. */
-  readonly disarmHandlers?: readonly OriginGestureCommitHandler[];
+  readonly disarmHandlers: readonly OriginGestureCommitHandler[];
 }
 
 /**
@@ -239,6 +241,23 @@ export interface OriginGestureDefinition {
 export type OriginGestureCommitHandler = (
   context: OriginGestureCompletionContext,
 ) => void;
+
+/**
+ * Side effects available at every builder stage after the direction. Each
+ * returns the same stage, so they fit anywhere in the chain and accumulate in
+ * order.
+ */
+export interface OriginGestureHooks<Stage> {
+  /** Run `handler` when a release commits. */
+  onCommit(handler: OriginGestureCommitHandler): Stage;
+  /**
+   * Run `handler` during a drag when releasing would start to commit, for
+   * example for a "release now" haptic. See `.onArm()` in the API reference.
+   */
+  onArm(handler: OriginGestureCommitHandler): Stage;
+  /** Run `handler` during a drag when releasing would no longer commit. */
+  onDisarm(handler: OriginGestureCommitHandler): Stage;
+}
 
 /** Direction-selection stage shared by `gesture.to` and `.from.*().to`. */
 export interface OriginGestureToBuilder {
@@ -291,7 +310,7 @@ export type OriginGestureScroller =
   MaybeRefOrGetter<Element | null | undefined> | string;
 
 /** Builder stage after direction is known and completion remains optional. */
-export interface OriginGestureDirectedBuilder {
+export interface OriginGestureDirectedBuilder extends OriginGestureHooks<OriginGestureDirectedBuilder> {
   /** Override the choreography's default release decision. */
   complete(
     predicate: OriginGestureCompletionPredicate,
@@ -300,47 +319,20 @@ export interface OriginGestureDirectedBuilder {
   navigate(
     factory: OriginGestureNavigationFactory,
   ): OriginGestureNavigationBuilder;
-  /** Run `handler` when a release commits. Handlers accumulate in order. */
-  onCommit(handler: OriginGestureCommitHandler): OriginGestureDirectedBuilder;
-  /**
-   * Run `handler` during a drag when releasing would start to commit, for
-   * example for a "release now" haptic. See `.onArm()` in the API reference.
-   */
-  onArm(handler: OriginGestureCommitHandler): OriginGestureDirectedBuilder;
-  /** Run `handler` during a drag when releasing would no longer commit. */
-  onDisarm(handler: OriginGestureCommitHandler): OriginGestureDirectedBuilder;
 }
 
 /** Builder stage after a custom completion policy has been selected. */
-export interface OriginGestureCompletedBuilder {
+export interface OriginGestureCompletedBuilder extends OriginGestureHooks<OriginGestureCompletedBuilder> {
   /** Select the target/history mutation performed on commit. */
   navigate(
     factory: OriginGestureNavigationFactory,
   ): OriginGestureNavigationBuilder;
-  /** Run `handler` when a release commits. Handlers accumulate in order. */
-  onCommit(handler: OriginGestureCommitHandler): OriginGestureCompletedBuilder;
-  /**
-   * Run `handler` during a drag when releasing would start to commit, for
-   * example for a "release now" haptic. See `.onArm()` in the API reference.
-   */
-  onArm(handler: OriginGestureCommitHandler): OriginGestureCompletedBuilder;
-  /** Run `handler` during a drag when releasing would no longer commit. */
-  onDisarm(handler: OriginGestureCommitHandler): OriginGestureCompletedBuilder;
 }
 
 /** Final builder stage waiting for visual choreography. */
-export interface OriginGestureNavigationBuilder {
+export interface OriginGestureNavigationBuilder extends OriginGestureHooks<OriginGestureNavigationBuilder> {
   /** Attach visual choreography and produce an executable definition. */
   animate(choreography: OriginChoreography): OriginGestureDefinition;
-  /** Run `handler` when a release commits. Handlers accumulate in order. */
-  onCommit(handler: OriginGestureCommitHandler): OriginGestureNavigationBuilder;
-  /**
-   * Run `handler` during a drag when releasing would start to commit, for
-   * example for a "release now" haptic. See `.onArm()` in the API reference.
-   */
-  onArm(handler: OriginGestureCommitHandler): OriginGestureNavigationBuilder;
-  /** Run `handler` during a drag when releasing would no longer commit. */
-  onDisarm(handler: OriginGestureCommitHandler): OriginGestureNavigationBuilder;
 }
 
 /** Root of the immutable fluent gesture-definition API. */
@@ -354,58 +346,44 @@ export interface OriginGestureBuilder {
 }
 
 /**
- * DOM bindings returned by {@link useOriginGesture}.
+ * Props returned by {@link useOriginGesture}: `v-bind` them on the one element
+ * that recognizes the gestures.
  *
- * Attach the pointer handlers to the same `HTMLElement` (and `onTouchmove`
- * when {@link needsTouchmove} is true), and apply
- * {@link style}: its `touch-action` keeps native scrolling on every axis no
- * gesture claims.
+ * Bind the whole object. Which listeners it holds depends on the gestures and
+ * the browser, and changes with them.
  */
-export interface OriginGestureBinding {
+// A type alias, because `h()` and `mergeProps()` do not accept interfaces.
+export type OriginGestureBinding = {
   /**
-   * Required size and `touch-action` styles for the gesture host. Reading it
-   * inside a render function tracks changes to the gesture definitions.
+   * Full size, and a `touch-action` that keeps native scrolling on every pan
+   * no gesture needs.
    */
   readonly style: Readonly<CSSProperties>;
-  /** Pointer-down handler that records a potentially eligible gesture. */
+  /** Records a potentially eligible gesture. */
   readonly onPointerdown: (event: PointerEvent) => void;
-  /** Pointer-move handler that recognizes and updates the operation. */
+  /** Recognizes the gesture and updates its operation. */
   readonly onPointermove: (event: PointerEvent) => void;
-  /** Pointer-up handler that commits or cancels using progress and velocity. */
+  /** Commits or cancels, using progress and velocity. */
   readonly onPointerup: (event: PointerEvent) => void;
-  /** Pointer-cancel handler that abandons any captured operation. */
+  /** Abandons any captured operation. */
   readonly onPointercancel: () => void;
   /**
-   * Lost-capture handler. Cancels a captured gesture whose pointer capture
-   * ends without a pointer-up, so the operation never stays stuck mid-way.
+   * Cancels a captured gesture whose pointer capture ends without a
+   * pointer-up, so the operation never stays stuck mid-way.
    */
   readonly onLostpointercapture: (event: PointerEvent) => void;
+  /** Tracks the scroller of `.from.scrollEdge()` gestures. */
+  readonly onScrollCapture?: () => void;
   /**
-   * Touch-move handler for gestures that share an axis with native scrolling
-   * (`.from.scrollEdge()`): it cancels scrolling for a touch such a gesture
-   * claims, and leaves every other touch to the browser. Attach it as a
-   * non-passive listener (Vue's `@touchmove` is), and only when
-   * {@link needsTouchmove} is true.
+   * Claims touches for `.from.scrollEdge()` gestures where the browser lacks
+   * directional `touch-action`.
    */
-  readonly onTouchmove: (event: TouchEvent) => void;
-  /**
-   * Whether any gesture shares an axis with scrolling, so `onTouchmove` must
-   * be attached. Leave it off otherwise: a non-passive touch listener makes
-   * the browser wait for JavaScript on every touch move, which costs frames.
-   */
-  readonly needsTouchmove: boolean;
-  /**
-   * Extra listeners the host needs, as Vue props: `v-bind` them on the host.
-   * Scroll-edge gestures track their scroller here (a passive scroll
-   * listener), plus `onTouchmove` where the browser lacks directional
-   * `touch-action`. Empty for ordinary gestures.
-   */
-  readonly listeners: Readonly<Record<string, (event: Event) => void>>;
-  /** Function ref for the host element: `:ref="binding.ref"`. */
-  readonly ref: (element: unknown) => void;
-}
-
-// Component props ----------------------------------------------------------
+  readonly onTouchmove?: (event: TouchEvent) => void;
+  /** Learns the host element, leaving `ref` free for the application. */
+  readonly onVnodeMounted: (vnode: VNode) => void;
+  /** Forgets the host element. */
+  readonly onVnodeBeforeUnmount: (vnode: VNode) => void;
+};
 
 /** Public props accepted by the `OriginGesture` convenience component. */
 export interface OriginGestureProps {
@@ -441,252 +419,3 @@ export interface OriginGestureSurfaceProps {
    */
   gestures: readonly OriginGestureDefinition[];
 }
-
-// Builder ------------------------------------------------------------------
-
-/*
- * Immutable fluent builder. Each stage is a frozen object holding the choices
- * made so far in a frozen draft; the final `.animate()` produces a frozen
- * definition. `.onCommit()` is available at every stage after the direction
- * and returns the same stage with the handler appended.
- *
- *   gesture[.from.<start>].to.<direction>()[.complete()].navigate().animate()
- */
-
-/** Choices accumulated by the builder before `.animate()`. */
-interface GestureDraft {
-  readonly start: OriginGestureStart;
-  readonly direction: OriginGestureDirection;
-  readonly recognition: Readonly<OriginGestureDirectionOptions>;
-  readonly completion?: OriginGestureCompletionPredicate;
-  readonly commitHandlers: readonly OriginGestureCommitHandler[];
-  readonly armHandlers: readonly OriginGestureCommitHandler[];
-  readonly disarmHandlers: readonly OriginGestureCommitHandler[];
-}
-
-type HandlerList = "commitHandlers" | "armHandlers" | "disarmHandlers";
-
-/**
- * `.onCommit()`, `.onArm()`, and `.onDisarm()` for a stage: each rebuilds the
- * same stage from the draft with the handler appended.
- */
-function hookMethods<Draft extends GestureDraft, Stage>(
-  draft: Draft,
-  stage: (draft: Draft) => Stage,
-) {
-  const append = (list: HandlerList) => (handler: OriginGestureCommitHandler) =>
-    stage(
-      Object.freeze({
-        ...draft,
-        [list]: Object.freeze([...draft[list], handler]),
-      }),
-    );
-  return {
-    onCommit: append("commitHandlers"),
-    onArm: append("armHandlers"),
-    onDisarm: append("disarmHandlers"),
-  };
-}
-
-function navigationStage(
-  draft: GestureDraft & { readonly navigation: OriginGestureNavigationFactory },
-): OriginGestureNavigationBuilder {
-  return Object.freeze({
-    animate: (choreography: OriginChoreography): OriginGestureDefinition =>
-      Object.freeze({
-        kind: "origin-gesture-definition",
-        start: draft.start,
-        direction: draft.direction,
-        recognition: draft.recognition,
-        completion: draft.completion,
-        navigation: draft.navigation,
-        choreography,
-        commitHandlers: draft.commitHandlers,
-        armHandlers: draft.armHandlers,
-        disarmHandlers: draft.disarmHandlers,
-      }),
-    ...hookMethods(draft, navigationStage),
-  });
-}
-
-const navigateFrom =
-  (draft: GestureDraft) => (navigation: OriginGestureNavigationFactory) =>
-    navigationStage(Object.freeze({ ...draft, navigation }));
-
-function completedStage(draft: GestureDraft): OriginGestureCompletedBuilder {
-  return Object.freeze({
-    navigate: navigateFrom(draft),
-    ...hookMethods(draft, completedStage),
-  });
-}
-
-function directedStage(draft: GestureDraft): OriginGestureDirectedBuilder {
-  return Object.freeze({
-    complete: (completion: OriginGestureCompletionPredicate) =>
-      completedStage(Object.freeze({ ...draft, completion })),
-    navigate: navigateFrom(draft),
-    ...hookMethods(draft, directedStage),
-  });
-}
-
-function toStage(start: OriginGestureStart): OriginGestureToBuilder {
-  const direct =
-    (direction: OriginGestureDirection) =>
-    (options: OriginGestureDirectionOptions = {}) =>
-      directedStage(
-        Object.freeze({
-          start,
-          direction,
-          recognition: Object.freeze({ ...options }),
-          commitHandlers: Object.freeze([]),
-          armHandlers: Object.freeze([]),
-          disarmHandlers: Object.freeze([]),
-        }),
-      );
-  return Object.freeze({
-    left: direct("left"),
-    right: direct("right"),
-    up: direct("up"),
-    down: direct("down"),
-  });
-}
-
-function fromStage(start: OriginGestureStart): OriginGestureFromSelection {
-  return Object.freeze({ to: toStage(Object.freeze(start)) });
-}
-
-const fromEdge =
-  (edge: OriginGestureEdge) => (distance: OriginGestureDistance) =>
-    fromStage({ kind: "edge", edge, distance });
-
-// Keep all eager builder setup behind one removable call for non-gesture imports.
-function createGestureBuilder(): OriginGestureBuilder {
-  const fromBuilder: OriginGestureFromBuilder = Object.freeze({
-    left: fromEdge("left"),
-    right: fromEdge("right"),
-    top: fromEdge("top"),
-    bottom: fromEdge("bottom"),
-    anywhere: () => fromStage({ kind: "anywhere" }),
-    when: (predicate: OriginGestureStartPredicate) =>
-      fromStage({ kind: "when", predicate }),
-    scrollEdge: (scroller: OriginGestureScroller, edge: OriginGestureEdge) =>
-      fromStage({ kind: "scroll-edge", scroller, edge }),
-  });
-
-  return Object.freeze({
-    from: fromBuilder,
-    to: toStage(Object.freeze({ kind: "anywhere" })),
-  });
-}
-
-// Start rules ---------------------------------------------------------------
-
-/*
- * Composable `.from.when()` predicates. Each returns a start predicate, so
- * they combine with anyOf() and allOf():
- *
- *   gesture.from
- *     .when(anyOf(startedIn(".sheet-handle"), atScrollEdge(list, "top")))
- *     .to.down()
- */
-
-/** Admit pointer-down on an element matching `selector`, or inside one. */
-export const startedIn =
-  (selector: string): OriginGestureStartPredicate =>
-  ({ event }) =>
-    event.target instanceof Element && event.target.closest(selector) !== null;
-
-/** Admit pointer-down within `distance` of one side of the gesture host. */
-export const nearEdge =
-  (
-    edge: OriginGestureEdge,
-    distance: OriginGestureDistance,
-  ): OriginGestureStartPredicate =>
-  ({ host, bounds, point }) =>
-    withinEdge(edge, distance, host, bounds, point);
-
-/**
- * Admit pointer-down while `scroller` is scrolled all the way to `edge`.
- * A scroller that is missing (not yet mounted) counts as at the edge.
- */
-export const atScrollEdge =
-  (
-    scroller: OriginGestureScroller,
-    edge: OriginGestureEdge,
-  ): OriginGestureStartPredicate =>
-  ({ host }) =>
-    isAtScrollEdge(scroller, edge, host);
-
-/**
- * Pass when any of `predicates` does. Combines start predicates for
- * `.from.when()` and release predicates for `.complete()` alike.
- */
-export const anyOf =
-  <Context>(...predicates: ((context: Context) => boolean)[]) =>
-  (context: Context): boolean =>
-    predicates.some((predicate) => predicate(context));
-
-/**
- * Pass only when all of `predicates` do. Combines start predicates for
- * `.from.when()` and release predicates for `.complete()` alike.
- */
-export const allOf =
-  <Context>(...predicates: ((context: Context) => boolean)[]) =>
-  (context: Context): boolean =>
-    predicates.every((predicate) => predicate(context));
-
-/*
- * Composable `.complete()` predicates. Combine them with anyOf() and allOf():
- *
- *   gesture.to.right().complete(anyOf(progress(40), velocity(50)))
- */
-
-/**
- * Release criterion: commit once the gesture has covered at least `percent`
- * of the host along its direction (0–100).
- */
-export const progress =
-  (percent: number): OriginGestureCompletionPredicate =>
-  (context) =>
-    context.progress >= percent / 100;
-
-/**
- * Release criterion: commit when the pointer is moving towards completion at
- * `percentPerSecond` of the host size per second or faster, i.e. a flick.
- * Moving back towards the start never satisfies it.
- *
- * `.complete()` replaces the default release rule, so combine it with
- * {@link progress} to keep slow, long drags committing:
- * `.complete(anyOf(progress(40), velocity(50)))`.
- */
-export const velocity =
-  (percentPerSecond: number): OriginGestureCompletionPredicate =>
-  (context) =>
-    context.velocity >= percentPerSecond / 100;
-
-/**
- * Root of the immutable gesture builder.
- *
- * `.from` is optional. Starting at `.to` admits pointer-down anywhere on the
- * bound host, exactly like `.from.anywhere().to`.
- *
- * @example Anywhere-to-right back gesture
- * ```ts
- * const swipeBack = gesture
- *   .to.right()
- *   .navigate((context) => context.canGoBack ? back() : null)
- *   .animate(slideRight);
- * ```
- *
- * @example Predicate-gated gesture with custom completion
- * ```ts
- * const openPanel = gesture
- *   .from.when(({ point, bounds }) => point.localX <= bounds.width * 0.08)
- *   .to.down()
- *   .complete(anyOf(progress(50), velocity(100)))
- *   .navigate(() => above(originView(PanelView)))
- *   .animate(dropPanel);
- * ```
- */
-export const gesture: OriginGestureBuilder =
-  /* @__PURE__ */ createGestureBuilder();

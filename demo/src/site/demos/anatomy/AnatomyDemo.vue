@@ -24,7 +24,7 @@ import {
 import Phone from "../../components/Phone.vue";
 import { tokenize } from "../../lib/highlight";
 import { useInView } from "../../lib/inView";
-import { createGhost } from "../hero/ghost";
+import { createGhost, type Ghost } from "../kit/ghost";
 import { haptic, stackNavKey } from "../kit/nav";
 import { detailView, homeView } from "../kit/views";
 
@@ -130,32 +130,34 @@ function choose(id: StepId) {
 }
 
 /* The animate step plays a real (cancelled) back peek. */
-const ghost = shallowRef<ReturnType<typeof createGhost>>();
+const ghost = shallowRef<Ghost>();
+/* Only a peek: however it ends, the page springs home. */
+const endPeek = () => ghost.value?.stop({ commit: false });
 watch(active, async (id) => {
-  ghost.value?.stop();
+  endPeek();
   ghost.value = undefined;
   if (id !== "animate" || scene.operations.value.length) return;
   const current = scene.nodes.value.find((node) => node.state === "active");
   if (!current?.previousNodeKey) return;
-  const peek = createGhost({
-    scene,
-    screen: () => screen.value,
-    whenVisible: async () => {},
-  });
+  const peek = createGhost({ scene, screen: () => screen.value });
   ghost.value = peek;
-  await peek.drag(back(slideRight), { x: 0.07, y: 0.55 }, 1, [
-    { at: 0, progress: 0 },
-    { at: 700, progress: 0.3 },
-    { at: 1000, progress: 0.32 },
-    { at: 1500, progress: 0.02 },
-    { at: 1600, progress: 0 },
-  ]);
+  await peek.drag(back(slideRight), {
+    from: { x: 0.07, y: 0.55 },
+    direction: 1,
+    keyframes: [
+      { at: 0, progress: 0 },
+      { at: 700, progress: 0.3 },
+      { at: 1000, progress: 0.32 },
+      { at: 1500, progress: 0.02 },
+      { at: 1600, progress: 0 },
+    ],
+  });
 });
 const finger = computed(() => ghost.value?.finger);
 
 function grab() {
   touched.value = true;
-  ghost.value?.stop();
+  endPeek();
 }
 
 /* Live readout. */
@@ -180,7 +182,7 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
   clearInterval(timer);
-  ghost.value?.stop();
+  endPeek();
 });
 </script>
 

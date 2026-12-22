@@ -1,6 +1,7 @@
-import type {
-  OriginGestureProgressAnchor,
-  OriginPlacement,
+import {
+  originDefaults,
+  type OriginGestureProgressAnchor,
+  type OriginPlacement,
 } from "@sugarcoat.sh/butter";
 
 export type Edge = "left" | "right" | "top" | "bottom";
@@ -64,6 +65,12 @@ export interface TransitionConfig {
   };
 }
 
+/** The library's release rule, in the percentages the controls use. */
+export const releaseDefaults: TransitionConfig["release"] = {
+  progress: originDefaults.commitThreshold * 100,
+  velocity: originDefaults.commitVelocity * 100,
+};
+
 export interface Preset {
   id: string;
   label: string;
@@ -74,9 +81,9 @@ export interface Preset {
 const gestureDefaults: TransitionConfig["gestures"] = {
   forward: { enabled: true, from: "anywhere", edgeSize: 32 },
   back: { enabled: true, from: "anywhere", edgeSize: 32 },
-  threshold: 8,
-  axisDominance: 1.15,
-  progressFrom: "recognition",
+  threshold: originDefaults.threshold,
+  axisDominance: originDefaults.axisDominance,
+  progressFrom: originDefaults.progressFrom,
 };
 
 const restingTarget: TransitionConfig["target"] = {
@@ -127,8 +134,7 @@ function preset(
         forward: { ...gestureDefaults.forward, ...config.gestures?.forward },
         back: { ...gestureDefaults.back, ...config.gestures?.back },
       },
-      // The library's defaults: 25% of the screen, or a 20%/s flick.
-      release: { progress: 25, velocity: 20, ...config.release },
+      release: { ...releaseDefaults, ...config.release },
     },
   };
 }

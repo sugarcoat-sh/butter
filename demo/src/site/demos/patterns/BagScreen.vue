@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { OriginGestureSurface } from "@sugarcoat.sh/butter";
-import { pastries, price } from "../kit/data";
+import { price } from "../kit/data";
 import { useStackNav } from "../kit/nav";
-import { TOTAL, bag, paymentView } from "./checkout";
+import { bag, paymentView } from "./checkout";
 
 const { gestures, push } = useStackNav();
 </script>
@@ -10,35 +10,35 @@ const { gestures, push } = useStackNav();
 <template>
   <OriginGestureSurface as="main" class="app" :gestures="gestures">
     <header class="app-title">
-      <small>3 items</small>
+      <small>{{ bag.count }} items</small>
       <h1>Bag</h1>
     </header>
     <div class="rows">
-      <div v-for="line in bag" :key="line.id" class="row">
-        <span class="photo" :style="{ '--hue': pastries[line.id]!.hue }">
-          <span class="photo-emoji">{{ pastries[line.id]!.emoji }}</span>
+      <div v-for="line in bag.lines" :key="line.item.id" class="row">
+        <span class="photo" :style="{ '--hue': line.item.hue }">
+          <span class="photo-emoji">{{ line.item.emoji }}</span>
         </span>
         <span class="row-text">
-          <strong>{{ pastries[line.id]!.name }}</strong>
+          <strong>{{ line.item.name }}</strong>
           <small>Qty {{ line.quantity }}</small>
         </span>
         <span class="row-price">{{
-          price(pastries[line.id]!.price * line.quantity)
+          price(line.item.price * line.quantity)
         }}</span>
       </div>
     </div>
     <dl class="summary">
       <div>
         <dt>Subtotal</dt>
-        <dd>$13.70</dd>
+        <dd>{{ price(bag.subtotal) }}</dd>
       </div>
       <div>
         <dt>Service</dt>
-        <dd>$0.80</dd>
+        <dd>{{ price(bag.service) }}</dd>
       </div>
       <div class="is-total">
         <dt>Total</dt>
-        <dd>{{ TOTAL }}</dd>
+        <dd>{{ price(bag.total) }}</dd>
       </div>
     </dl>
     <div class="checkout-actions">

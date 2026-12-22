@@ -62,14 +62,7 @@ async function mount(definition: OriginGestureDefinition) {
   const Root = defineComponent({
     setup() {
       const binding = useOriginGesture(definition);
-      return () =>
-        h("div", {
-          id: "host",
-          style: binding.style,
-          onPointerdown: binding.onPointerdown,
-          onPointermove: binding.onPointermove,
-          onPointerup: binding.onPointerup,
-        });
+      return () => h("div", { id: "host", ...binding.value });
     },
   });
   const scene = createOriginScene({ initial: originView(Root) });

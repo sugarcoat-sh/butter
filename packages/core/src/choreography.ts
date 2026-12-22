@@ -13,10 +13,12 @@ import { clamp01, type OriginRect } from "./shared";
  * - `preparing`: the target has been added and Vue is mounting it.
  * - `interactive`: progress may be controlled by a gesture or application.
  * - `settling`: the commit/cancel decision is fixed and the spring is running.
+ * - `resting`: committed, with its progress-`1` effects still connected
+ *   because the choreography sets `persistAtRest`.
  * - `finished`: the graph rewrite or cancellation cleanup has completed.
  */
 export type OriginOperationPhase =
-  "preparing" | "interactive" | "settling" | "finished";
+  "preparing" | "interactive" | "settling" | "resting" | "finished";
 
 /**
  * The outcome selected for an operation.
@@ -46,8 +48,8 @@ export interface OriginEffect {
    */
   opacity?: number;
   /**
-   * Relative stacking contribution. `above()` defaults the target to +1 and
-   * `under()` defaults it to -1.
+   * Relative stacking contribution, added to the target's own: +1 when its
+   * placement is `"above"` the origin, -1 when `"under"`.
    */
   layer?: number;
   /**
@@ -115,7 +117,11 @@ export interface OriginChoreography {
    */
   effects(context: OriginChoreographyContext): OriginEffectSet;
   /**
-   * Gesture progress required to retain the target after release.
+   * How much of the way still to go a release must have covered to commit.
+   *
+   * Normally that is simply progress. A back that catches a push still
+   * settling starts part-way (`startProgress`), and the threshold then applies
+   * to the part that is left, so it stays reachable wherever the page is.
    *
    * @defaultValue `0.25`
    */

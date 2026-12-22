@@ -91,7 +91,7 @@ page right by two thirds, while the target finishes at its identity position.
 The page's left third therefore remains physically visible in the final third
 of the viewport.
 
-Settled relationships are not live operations and are omitted from the public
+Settled relationships have the phase `resting`. They are not live operations and are omitted from the public
 operation diagnostics. Beginning back temporarily suspends the relationship
 and lets a reciprocal close choreography start at the same endpoints. A
 cancelled close restores the settled edge; a committed close removes the drawer
@@ -111,6 +111,11 @@ that begins at `.to` is valid and admits pointer-down anywhere on its host.
 At pointer release, the operation decides synchronously whether it will commit
 or cancel. Its spring may continue afterward. A retained target can therefore
 originate another routine while the preceding spring is still visible.
+
+Going back while the push is still settling reverses it in place. The push edge
+X→Y is finalized and replaced by a back edge Y→X, which starts at one minus the
+push's progress (`startProgress`). With mirrored choreographies both edges
+describe the same pose at that moment, so the handover is invisible.
 
 ### Nested scenes
 

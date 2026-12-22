@@ -8,7 +8,6 @@ import { clamp01, type OriginRect } from "../shared";
 import type {
   MutableOriginOperation,
   OriginContext,
-  OriginFinishOptions,
   OriginSceneNodeState,
 } from "./types";
 
@@ -62,34 +61,21 @@ export class OriginSceneError extends Error {
 }
 
 /**
- * Progress at which a release commits when the choreography does not supply
- * its own `commitThreshold`.
+ * Whether an operation is still undecided or moving. Resting edges are not:
+ * they stay in the graph only to keep positioning their nodes.
  */
-export const DEFAULT_COMMIT_THRESHOLD = 0.25;
+export const isLive = ({
+  phase,
+}: Pick<MutableOriginOperation, "phase">): boolean =>
+  phase !== "resting" && phase !== "finished";
 
-/**
- * Release velocity (progress units per second) that commits a flick at any
- * progress when the choreography does not supply its own `commitVelocity`.
- */
-export const DEFAULT_COMMIT_VELOCITY = 0.2;
-
-/**
- * Decide a release outcome from explicit options, or from velocity and
- * progress: a flick at least `commitVelocity` fast decides by its direction,
- * forward committing and backward cancelling, regardless of distance. Slower
- * releases commit once progress reaches `commitThreshold`.
- */
-export const shouldCommit = (
-  operation: MutableOriginOperation,
-  options: OriginFinishOptions,
-): boolean => {
-  if (options.commit !== undefined) return options.commit;
-  const { commitThreshold, commitVelocity } = operation.choreography;
-  const flick = commitVelocity ?? DEFAULT_COMMIT_VELOCITY;
-  if (operation.velocity >= flick) return true;
-  if (operation.velocity <= -flick) return false;
-  return operation.progress >= (commitThreshold ?? DEFAULT_COMMIT_THRESHOLD);
-};
+/** Where a new operation leads, and how much of the way is already done. */
+interface ResolvedTarget {
+  readonly target: SceneNodeRecord;
+  readonly startProgress: number;
+  /** Connected resting edge set aside until the operation is decided. */
+  readonly suspendedEdge?: MutableOriginOperation;
+}
 
 /**
  * The scene model: nodes, operation edges, and the rules that rewrite them.
@@ -118,17 +104,28 @@ export class SceneGraph {
    */
   private readonly suspendedEdges = new Map<number, MutableOriginOperation>();
   /**
-   * Operations indexed by origin key, in insertion order. Every addition and
-   * removal goes through {@link attach} and {@link detach} to keep it in sync
-   * with `operations`.
+   * The operation each node originates; a node never has more than one. Every
+   * addition and removal goes through {@link attach} and {@link detach} to
+   * keep it in sync with `operations`.
    */
   private readonly outgoing = shallowReactive(
-    new Map<string, readonly MutableOriginOperation[]>(),
+    new Map<string, MutableOriginOperation>(),
   );
   private nodeSequence = 0;
   private operationSequence = 0;
 
-  constructor(initial: readonly OriginView[]) {
+  /**
+   * @param onFinished - Called exactly once per operation when its outcome is
+   *   final, whatever finalized it: its own release, a back operation passing
+   *   through it, or the removal of its nodes.
+   */
+  constructor(
+    initial: readonly OriginView[],
+    private readonly onFinished: (
+      operation: MutableOriginOperation,
+      committed: boolean,
+    ) => void = () => {},
+  ) {
     this.roots.value = initial.map((view) => this.createNode(view).key);
   }
 
@@ -164,19 +161,18 @@ export class SceneGraph {
     return chain;
   }
 
-  /** The unfinished operation originated by a node, if any. */
+  /** The live operation originated by a node, if any. */
   liveOutgoingOf(nodeKey: string): MutableOriginOperation | undefined {
-    return this.outgoing
-      .get(nodeKey)
-      ?.find((operation) => operation.phase !== "finished");
+    const operation = this.outgoing.get(nodeKey);
+    return operation && isLive(operation) ? operation : undefined;
   }
 
   /**
    * The operation whose source effects apply to a node. Unlike
-   * {@link liveOutgoingOf}, this includes a finished, connected resting edge.
+   * {@link liveOutgoingOf}, this includes a resting edge.
    */
   presentedOutgoingOf(nodeKey: string): MutableOriginOperation | undefined {
-    return this.outgoing.get(nodeKey)?.[0];
+    return this.outgoing.get(nodeKey);
   }
 
   /** Retained entries preceding `node`, oldest first. */
@@ -248,10 +244,13 @@ export class SceneGraph {
         "persistAtRest choreographies require retained-history push navigation.",
       );
 
-    const { target, suspendedEdge } =
+    const { target, startProgress, suspendedEdge }: ResolvedTarget =
       history === "back"
         ? this.resolveBackTarget(origin)
-        : { target: this.createForwardTarget(origin, action, history) };
+        : {
+            target: this.createForwardTarget(origin, action, history),
+            startProgress: 0,
+          };
 
     const operation = this.createOperation({
       originKey,
@@ -260,6 +259,7 @@ export class SceneGraph {
       choreography: action.choreography,
       placement: action.placement ?? "above",
       history,
+      startProgress,
       originRect,
     });
     target.incomingOperationId = operation.id;
@@ -269,10 +269,10 @@ export class SceneGraph {
     return operation;
   }
 
-  /** Apply interactive progress to an unfinished operation. */
+  /** Apply interactive progress to a live operation. */
   update(id: number, progress: number, velocity: number): void {
     const operation = this.operations.get(id);
-    if (!operation || operation.phase === "finished") return;
+    if (!operation || !isLive(operation)) return;
     operation.progress = clamp01(progress);
     operation.overshoot = progress - operation.progress;
     operation.velocity = velocity;
@@ -286,31 +286,26 @@ export class SceneGraph {
    * the target takes the origin's place in the visual graph. A connected
    * (`persistAtRest`) push keeps the edge at progress 1 and leaves the origin
    * exposed but inert. Replace and back remove the origin.
-   *
-   * @returns Whether the operation's nodes still existed to be committed.
    */
-  commit(id: number): boolean {
+  commit(id: number): void {
     const operation = this.operations.get(id);
-    if (!operation) return false;
+    if (!operation) return;
     const origin = this.nodes.get(operation.originKey);
     const target = this.nodes.get(operation.targetKey);
-    if (!origin || !target) return false;
+    if (!origin || !target) return this.discard(operation);
 
     if (operation.history === "push" && operation.choreography.persistAtRest) {
       operation.progress = 1;
       operation.overshoot = 0;
       operation.velocity = 0;
-      operation.intent = "commit";
-      operation.phase = "finished";
       origin.state = "exposed";
+      this.conclude(operation, true, "resting");
       this.activate(target);
-      return true;
+      return;
     }
 
     this.transferPosition(origin, target);
-    operation.phase = "finished";
     this.detach(operation);
-    this.suspendedEdges.delete(operation.id);
 
     if (operation.history === "push") {
       origin.incomingOperationId = undefined;
@@ -326,7 +321,7 @@ export class SceneGraph {
     }
 
     this.activate(target);
-    return true;
+    this.conclude(operation, true);
   }
 
   /**
@@ -345,9 +340,7 @@ export class SceneGraph {
     const current = this.nodes.get(operation.targetKey);
     const suspendedEdge = this.suspendedEdges.get(id);
     const retained = origin ? this.retainedKeys(origin) : new Set<string>();
-    operation.phase = "finished";
     this.detach(operation);
-    this.suspendedEdges.delete(id);
 
     if (suspendedEdge && origin && entry && current === entry) {
       // Put the retained page back into its former position, then reconnect
@@ -366,6 +359,7 @@ export class SceneGraph {
     }
 
     if (origin) this.activate(origin);
+    this.conclude(operation, false);
   }
 
   // Transition steps --------------------------------------------------------
@@ -397,13 +391,10 @@ export class SceneGraph {
    * If the origin's incoming edge comes from that previous entry (a forward
    * push still settling, or a connected resting edge), the edge is collapsed
    * first. Creating a new edge back to its origin would otherwise form X→Y→X.
-   * Reciprocal choreographies begin at the same visual endpoints, so this
-   * handoff is continuous without remounting either node.
+   * The back starts where the push had got to, so reciprocal choreographies
+   * hand over without a jump, and neither node remounts.
    */
-  private resolveBackTarget(origin: SceneNodeRecord): {
-    target: SceneNodeRecord;
-    suspendedEdge?: MutableOriginOperation;
-  } {
+  private resolveBackTarget(origin: SceneNodeRecord): ResolvedTarget {
     const previousKey = origin.previousNodeKey;
     if (!previousKey)
       throw new OriginSceneError(
@@ -417,6 +408,7 @@ export class SceneGraph {
         `Cannot go back to missing retained entry "${previousKey}".`,
       );
 
+    let startProgress = 0;
     let suspendedEdge: MutableOriginOperation | undefined;
     const incoming = this.incomingOf(origin);
     if (incoming?.originKey === target.key) {
@@ -425,15 +417,17 @@ export class SceneGraph {
           "undecided-forward",
           "Cannot go back through an undecided forward operation.",
         );
-      if (incoming.phase !== "finished") this.commit(incoming.id);
+      // A push 70% of the way in is a back with 30% already done.
+      startProgress = 1 - incoming.progress;
+      if (isLive(incoming)) this.commit(incoming.id);
 
-      const resting = this.operations.get(incoming.id);
-      if (resting?.phase === "finished" && resting.choreography.persistAtRest) {
+      // Committing removed the edge, unless it rests connected.
+      if (this.operations.has(incoming.id)) {
         // Re-root A→page→drawer as A→drawer before adding drawer→page.
-        this.detach(resting);
+        this.detach(incoming);
         this.transferPosition(target, origin);
         target.incomingOperationId = undefined;
-        suspendedEdge = resting;
+        suspendedEdge = incoming;
       }
     }
 
@@ -458,7 +452,7 @@ export class SceneGraph {
         "target-busy",
         `Retained target "${target.key}" is already transitioning.`,
       );
-    return { target, suspendedEdge };
+    return { target, startProgress, suspendedEdge };
   }
 
   /** Create the target node for a push or replace operation. */
@@ -484,8 +478,7 @@ export class SceneGraph {
    * edge (an open drawer, say) stays exposed rather than becoming active.
    */
   private activate(node: SceneNodeRecord): void {
-    const resting = this.presentedOutgoingOf(node.key);
-    if (resting?.phase === "finished") {
+    if (this.presentedOutgoingOf(node.key)?.phase === "resting") {
       node.state = "exposed";
       return;
     }
@@ -501,8 +494,7 @@ export class SceneGraph {
     if (node.state === "parked" || node.state === "exposed") return;
     const incoming = this.incomingOf(node);
     node.state =
-      (incoming && incoming.phase !== "finished") ||
-      this.liveOutgoingOf(node.key)
+      (incoming && isLive(incoming)) || this.liveOutgoingOf(node.key)
         ? "transitioning"
         : "active";
   }
@@ -535,6 +527,7 @@ export class SceneGraph {
       | "choreography"
       | "placement"
       | "history"
+      | "startProgress"
       | "originRect"
     >,
   ): MutableOriginOperation {
@@ -546,7 +539,8 @@ export class SceneGraph {
       choreography: markRaw(init.choreography),
       placement: init.placement,
       history: init.history,
-      progress: 0,
+      startProgress: init.startProgress,
+      progress: init.startProgress,
       overshoot: 0,
       velocity: 0,
       phase: "preparing",
@@ -559,17 +553,36 @@ export class SceneGraph {
 
   private attach(operation: MutableOriginOperation): void {
     this.operations.set(operation.id, operation);
-    const siblings = this.outgoing.get(operation.originKey) ?? [];
-    this.outgoing.set(operation.originKey, [...siblings, operation]);
+    this.outgoing.set(operation.originKey, operation);
   }
 
   private detach(operation: MutableOriginOperation): void {
     this.operations.delete(operation.id);
-    const siblings = (this.outgoing.get(operation.originKey) ?? []).filter(
-      (sibling) => sibling.id !== operation.id,
-    );
-    if (siblings.length) this.outgoing.set(operation.originKey, siblings);
-    else this.outgoing.delete(operation.originKey);
+    this.suspendedEdges.delete(operation.id);
+    if (this.outgoing.get(operation.originKey)?.id === operation.id)
+      this.outgoing.delete(operation.originKey);
+  }
+
+  /**
+   * Fix an operation's final outcome and report it. A resting edge reported
+   * its commit already, so ending it later only changes its phase.
+   */
+  private conclude(
+    operation: MutableOriginOperation,
+    committed: boolean,
+    phase: "resting" | "finished" = "finished",
+  ): void {
+    const live = isLive(operation);
+    operation.phase = phase;
+    if (!live) return;
+    operation.intent = committed ? "commit" : "cancel";
+    this.onFinished(operation, committed);
+  }
+
+  /** Drop an operation because the nodes it connects are going away. */
+  private discard(operation: MutableOriginOperation): void {
+    this.detach(operation);
+    this.conclude(operation, false);
   }
 
   private removeNode(nodeKey: string): void {
@@ -577,13 +590,6 @@ export class SceneGraph {
     this.roots.value = this.roots.value.filter((key) => key !== nodeKey);
   }
 
-  /**
-   * Resolve the operations a node started, because the node is leaving
-   * the visible graph: nodes they created (push/replace targets, including
-   * replacements whose history skips this node) are removed, and retained
-   * entries they revealed (back targets) are restored as if that back
-   * operation were cancelled.
-   */
   /** Park a retained entry again, discarding what it started meanwhile. */
   private returnToHistory(node: SceneNodeRecord, retained: Set<string>): void {
     this.discardOutgoing(node.key, new Set(retained));
@@ -596,23 +602,27 @@ export class SceneGraph {
     return new Set([node.key, ...this.historyOf(node).map(({ key }) => key)]);
   }
 
+  /**
+   * Resolve the operation a node started, because the node is leaving the
+   * visible graph: nodes it created (push/replace targets, including
+   * replacements whose history skips this node) are removed, and a retained
+   * entry it revealed (a back target) is restored as if that back operation
+   * were cancelled.
+   */
   private discardOutgoing(nodeKey: string, visited = new Set<string>()): void {
-    for (const operation of [...(this.outgoing.get(nodeKey) ?? [])]) {
-      // Includes finished resting edges: an open drawer closes with its page.
-      if (operation.history === "back") {
-        this.cancel(operation.id);
-      } else {
-        this.detach(operation);
-        this.removeBranch(operation.entryTargetKey, visited);
-        this.removeBranch(operation.targetKey, visited);
-      }
-    }
+    // Includes a resting edge: an open drawer closes with its page.
+    const operation = this.outgoing.get(nodeKey);
+    if (!operation) return;
+    if (operation.history === "back") return this.cancel(operation.id);
+    this.discard(operation);
+    this.removeBranch(operation.entryTargetKey, visited);
+    this.removeBranch(operation.targetKey, visited);
   }
 
   /**
    * Remove a node, every node whose retained history passes through it, and
    * every operation touching any of them. Earlier entries are untouched.
-   * Operations the node itself started are discarded first.
+   * The operation the node itself started is discarded first.
    */
   private removeBranch(nodeKey: string, visited = new Set<string>()): void {
     if (visited.has(nodeKey)) return;
@@ -628,7 +638,7 @@ export class SceneGraph {
         operation.targetKey === nodeKey ||
         operation.entryTargetKey === nodeKey
       )
-        this.detach(operation);
+        this.discard(operation);
     this.removeNode(nodeKey);
   }
 

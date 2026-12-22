@@ -2,9 +2,10 @@
 import { computed, onMounted, ref } from "vue";
 import { OriginGestureSurface, replace, useOrigin } from "@sugarcoat.sh/butter";
 import { sleep } from "../../lib/inView";
+import { price } from "../kit/data";
 import { haptic, useStackNav } from "../kit/nav";
 import { confirmPayment } from "./choreo";
-import { TOTAL, confirmView } from "./checkout";
+import { bag, confirmView } from "./checkout";
 
 const { gestures, pop, canGoBack } = useStackNav();
 const origin = useOrigin();
@@ -93,7 +94,7 @@ const progress = computed(() => knobX.value / travel.value);
       </div>
       <div class="is-total">
         <dt>Total</dt>
-        <dd>{{ TOTAL }}</dd>
+        <dd>{{ price(bag.total) }}</dd>
       </div>
     </dl>
     <!-- Keep the screen's swipe-back gesture off the slider. -->
@@ -118,14 +119,14 @@ const progress = computed(() => knobX.value / travel.value);
           class="pay-track-label"
           :style="{ opacity: 1 - progress * 1.4 }"
         >
-          Slide to pay {{ TOTAL }}
+          Slide to pay {{ price(bag.total) }}
         </span>
         <button
           type="button"
           class="pay-knob"
           :class="{ 'is-dragging': dragging }"
           :style="{ transform: `translate3d(${knobX}px, 0, 0)` }"
-          :aria-label="`Pay ${TOTAL}`"
+          :aria-label="`Pay ${price(bag.total)}`"
           :disabled="paying"
           @keydown.enter.prevent="pay"
           @keydown.space.prevent="pay"

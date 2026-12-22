@@ -11,6 +11,7 @@ import {
   gesture,
   originView,
   slideLeft,
+  slideRight,
   useOrigin,
 } from "../../../src";
 
@@ -21,6 +22,7 @@ declare global {
     scene: ReturnType<typeof createOriginScene>;
     scrollTopOf: (selector: string) => number;
     begin: (name: "matched" | "mismatched") => Promise<void>;
+    pushSlowly: () => void;
   }
 }
 window.log = [];
@@ -121,8 +123,40 @@ const Plain = defineComponent({
   },
 });
 
+// Catching a page mid-push: a spring slow enough for a finger to land first.
+const Caught = defineComponent({
+  name: "Caught",
+  setup() {
+    const swipeBack = gesture.to
+      .right()
+      .navigate(() => back())
+      .animate(slideRight);
+    return () =>
+      h(
+        OriginGesture,
+        { gesture: swipeBack, class: "page", id: "caught" },
+        () => "caught",
+      );
+  },
+});
+const Pusher = defineComponent({
+  name: "Pusher",
+  setup() {
+    const origin = useOrigin();
+    window.pushSlowly = () =>
+      void origin.perform(
+        forward(originView(Caught, undefined, { key: "caught" }), {
+          ...slideLeft,
+          spring: { stiffness: 20, damping: 12 },
+        }),
+      );
+    return () => h("div", { class: "page" }, "pusher");
+  },
+});
+
 const params = new URLSearchParams(location.search);
-const initial = params.get("view") === "plain" ? Plain : Home;
+const views = { plain: Plain, catch: Pusher };
+const initial = views[params.get("view") as keyof typeof views] ?? Home;
 const scene = createOriginScene({
   debug: params.get("debug") === "true",
   initial: originView(initial, undefined, { key: "root" }),

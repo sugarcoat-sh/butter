@@ -6,14 +6,18 @@ import {
   originView,
   useOrigin,
 } from "@sugarcoat.sh/butter";
+import { createBag } from "../kit/bag";
+import { price } from "../kit/data";
 import HomeContent from "../kit/HomeContent.vue";
 import { haptic } from "../kit/nav";
 import { sheetUp } from "./choreo";
 import SheetView from "./SheetView.vue";
 
 const origin = useOrigin();
+// The page owns the bag, so its bar follows changes made in the sheet.
+const bag = createBag();
 const sheet = () =>
-  originView(SheetView, undefined, { key: "bag", name: "Bag sheet" });
+  originView(SheetView, { bag }, { key: "bag", name: "Bag sheet" });
 
 /* Drag the bag bar up. Full progress is the height of the whole screen. */
 const openSheet = gesture.to
@@ -40,9 +44,9 @@ const open = () => origin.perform(forward(sheet(), sheetUp)).catch(() => false);
       @click="open"
     >
       <span class="bag-grip" aria-hidden="true" />
-      <span class="bag-count">3</span>
+      <span class="bag-count">{{ bag.count }}</span>
       <span class="bag-label">View bag</span>
-      <span class="bag-total">$14.50</span>
+      <span class="bag-total">{{ price(bag.total) }}</span>
     </OriginGesture>
   </div>
 </template>

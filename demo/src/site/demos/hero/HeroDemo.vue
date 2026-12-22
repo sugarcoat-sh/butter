@@ -3,8 +3,9 @@ import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { OriginScene, createOriginScene } from "@sugarcoat.sh/butter";
 import Phone from "../../components/Phone.vue";
 import { useInView } from "../../lib/inView";
+import { createGhost } from "../kit/ghost";
 import { homeView } from "../kit/views";
-import { createGhost } from "./ghost";
+import { playHero } from "./script";
 import Telemetry from "./Telemetry.vue";
 
 const scene = createOriginScene({ initial: homeView() });
@@ -35,11 +36,7 @@ function whenVisible() {
   });
 }
 
-const ghost = createGhost({
-  scene,
-  screen: () => screen.value,
-  whenVisible,
-});
+const ghost = createGhost({ scene, screen: () => screen.value });
 
 function takeOver() {
   if (driver.value === "you") return;
@@ -47,7 +44,7 @@ function takeOver() {
   ghost.stop();
 }
 
-onMounted(() => ghost.start());
+onMounted(() => void playHero(ghost, whenVisible));
 onBeforeUnmount(() => ghost.stop());
 </script>
 

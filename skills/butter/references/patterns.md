@@ -154,14 +154,14 @@ restores the current entry. Back from the replacement skips the removed view.
 
 ### Placement
 
-`above()` and `under()` select stacking, not direction or history:
+`placement` selects stacking, not direction or history. Every helper takes it
+last:
 
 ```ts
-above(originView(DialogView), fade);
-under(originView(BackdropView), reveal);
+forward(originView(BackdropView), reveal, { placement: "under" });
 ```
 
-Prefer `forward`, `back`, and `replace` when expressing history semantics.
+`forward` and `replace` default to `"above"`, `back` to `"under"`.
 
 ## Gesture builder
 
@@ -207,7 +207,7 @@ const gestures = [openDetails, goBack] as const;
     <button
       type="button"
       data-origin-gesture="ignore"
-      @click="origin.perform(forward(detailsView(), slideLeft))"
+      @click="origin.tryPerform(forward(detailsView(), slideLeft))"
     >
       Open details
     </button>
@@ -232,6 +232,12 @@ By default a release is decided by the choreography: a flick at least
 committing and backward cancelling; slower releases commit at
 `commitThreshold` (default `0.25`). Tune those on the choreography first.
 
+A back that catches a push still settling starts where the push had got to
+(`handle.startProgress`), and `commitThreshold` and `progress()` then measure
+the part that is left. Pair each push with a mirrored back choreography
+(`reverseChoreography()`), or the page jumps when it is caught. Code that calls
+`handle.update()` itself must add the drag to `handle.startProgress`.
+
 Set explicit completion policy only when a gesture needs different rules:
 
 ```ts
@@ -255,6 +261,10 @@ Use `OriginGesture` when only one definition owns the host:
   <article>...</article>
 </OriginGesture>
 ```
+
+To recognize gestures on an element the component already has, bind
+`useOriginGesture()` to it: `<article v-bind="swipe">`. Bind the whole object;
+`ref`, `class`, and other listeners stay free for the component.
 
 ## Custom choreography
 

@@ -7,7 +7,7 @@ import {
   watch,
   watchEffect,
 } from "vue";
-import { originNodeScopeKey } from "../scene/scene";
+import { originNodeScopeKey } from "../scene/origin";
 import type { OriginScene, OriginSceneNode } from "../scene/types";
 
 defineOptions({ name: "OriginNodeHost" });
@@ -44,7 +44,7 @@ const blurFocusWithin = () => {
     focused.blur();
 };
 
-/** Whether a live (unfinished) operation starts or ends at this node. */
+/** Whether a live operation starts or ends at this node. */
 const moving = computed(() =>
   props.scene.operations.value.some(
     ({ originKey, targetKey }) =>

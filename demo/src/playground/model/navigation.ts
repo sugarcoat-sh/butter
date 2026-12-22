@@ -1,9 +1,5 @@
 import { computed } from "vue";
-import {
-  useOrigin,
-  type OriginAction,
-  type OriginView,
-} from "@sugarcoat.sh/butter";
+import { useOrigin, type OriginView } from "@sugarcoat.sh/butter";
 import {
   backAction,
   pushAction,
@@ -22,10 +18,6 @@ export function useScreenNavigation(next: () => OriginView) {
   const forwardGesture = useForwardGesture(next);
   const backGesture = useBackGesture();
 
-  // An origin runs one outgoing operation at a time; ignore taps while busy.
-  const run = (action: OriginAction) =>
-    origin.perform(action).catch(() => false);
-
   return {
     canGoBack: origin.canGoBack,
     // The surface accepts a changing list, so disabled gestures are left out.
@@ -34,7 +26,7 @@ export function useScreenNavigation(next: () => OriginView) {
         (definition) => definition !== null,
       ),
     ),
-    push: (view: OriginView = next()) => run(pushAction(view)),
-    pop: () => run(backAction()),
+    push: (view: OriginView = next()) => origin.tryPerform(pushAction(view)),
+    pop: () => origin.tryPerform(backAction()),
   };
 }

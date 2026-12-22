@@ -20,7 +20,8 @@ import "@sugarcoat.sh/butter/style.css";
 ```
 
 Start with the [package README](packages/core/README.md), then the
-[API reference](packages/core/API.md).
+[API reference](packages/core/API.md). When upgrading, follow the
+[migration guides](docs/migrations).
 
 ## Repository
 

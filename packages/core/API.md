@@ -78,7 +78,7 @@ const dropDialog = gesture.from
     return point.localX <= rail && outsideExcludedBand;
   })
   .to.down()
-  .navigate(() => above(originView(DialogView)))
+  .navigate(() => forward(originView(DialogView)))
   .animate(dropAnimation);
 ```
 
@@ -167,9 +167,14 @@ import { scene } from "./scene";
 Renders every currently mounted scene node as a stable, absolutely positioned
 sibling.
 
-| Prop    | Type          | Required | Description                            |
+| Prop    | Type          | Default  | Description                            |
 | ------- | ------------- | -------- | -------------------------------------- |
-| `scene` | `OriginScene` | yes      | Scene created by `createOriginScene()` |
+| `scene` | `OriginScene` | required | Scene created by `createOriginScene()` |
+| `as`    | `string`      | `"div"`  | HTML tag used for the scene container  |
+
+A document has one `<main>`. If the scene holds the page's main content and
+nothing around it is one already, render it with `as="main"`; a nested scene
+keeps the default.
 
 `OriginScene` is also exported as the type of a scene created by
 `createOriginScene()`, so one import serves both the component and the type.
@@ -231,7 +236,8 @@ definition, forwards every pointer event to every recognizer, and derives one
 horizontal drawer and a scroll-edge pull-down can share a host with vertical
 scrolling. See [Scrolling](#scrolling).
 
-The `gestures` list is reactive, including its length. Recognizers are kept per list position, so a re-render with new
+The `gestures` list is reactive, including its length. Recognizers are kept per
+list position, so a re-render with new
 definition objects never interrupts a gesture in progress; each change applies
 from the next pointer-down. The owning page remains the visible declaration
 point for every `.from`, `.to`, `.complete`, `.navigate`, and `.animate` choice.
@@ -379,48 +385,21 @@ gesture builder:
 
 `OriginNavigationActionOptions.placement` defaults to `"above"`.
 
-### `originAction(target, choreography, options?)`
+### Stacking
 
-Constructs a complete low-level `OriginAction`. Prefer `forward()`, `replace()`,
-and `back()` when expressing retained navigation.
-
-```ts
-const action = originAction(profile, slideLeft, {
-  placement: "above",
-  history: "push",
-});
-```
-
-`OriginActionOptions`:
-
-| Field       | Type                 | Default   | Description                  |
-| ----------- | -------------------- | --------- | ---------------------------- |
-| `placement` | `"above" \| "under"` | `"above"` | Target stacking relationship |
-| `history`   | `OriginHistoryMode`  | `"push"`  | Target history mutation      |
-
-### `above(target, choreography?, options?)`
-
-Shorthand for `originAction()` with `placement: "above"`.
+Every helper takes `placement` in its last argument: `"above"` stacks the
+target over the origin, `"under"` beneath it. The defaults (`forward` and
+`replace` above, `back` under) suit a page that arrives on top and leaves from
+the top. Placement controls stacking only; it does not imply a direction or a
+history mode.
 
 ```ts
-const openProfile = () => above(originView(ProfileView), slideLeft);
+const reveal = () =>
+  forward(originView(BackdropView), curtain, { placement: "under" });
 ```
 
-Placement controls stacking only. It does not imply a movement direction.
-Omitting choreography returns a navigation intent for a gesture builder.
-
-### `under(target, choreography?, options?)`
-
-Shorthand for `originAction()` with `placement: "under"`.
-
-```ts
-const goBack = (context: OriginContext) =>
-  context.previous ? back(slideRight) : null;
-```
-
-`under()` does not automatically mean history back. It remains available for
-custom stacking actions; `back()` is the clearer retained-history primitive.
-Omitting choreography returns a navigation intent for a gesture builder.
+An action is a plain object, `{ target, choreography, placement, history }`, so
+code that computes one can also build it directly.
 
 ### History modes
 
@@ -499,11 +478,13 @@ Release predicates for `.complete()`:
 
 | Helper                       | Commits when                                                       |
 | ---------------------------- | ------------------------------------------------------------------ |
-| `progress(percent)`          | The gesture covered at least `percent` of the host (0–100)         |
+| `progress(percent)`          | The gesture covered at least `percent` of the way to go (0–100)    |
 | `velocity(percentPerSecond)` | The pointer moves towards completion at least that fast at release |
 
 Both are measured along the gesture's direction relative to the host's size,
-so `velocity(50)` means half the host per second. Moving back towards the
+so `velocity(50)` means half the host per second and `progress(40)` 40% of the
+host, or of what was left when the gesture
+[caught a moving page](#catching-a-moving-page). Moving back towards the
 start never satisfies `velocity()`. Combine them with `anyOf()`/`allOf()`, and
 include `progress()` so slow, long drags still commit:
 
@@ -546,7 +527,7 @@ function.
 `.onArm(handler)` and `.onDisarm(handler)` follow the same rules and run during
 the drag: `onArm` when releasing would start to commit, `onDisarm` when it no
 longer would. Use them for a "release now" cue or haptic. Arming follows
-distance (`progress >= commitThreshold`) because velocity changes too quickly to
+distance (`commitThreshold`) because velocity changes too quickly to
 drive a cue without flickering; when the definition has a `.complete()`
 predicate, that predicate decides arming instead.
 
@@ -560,56 +541,42 @@ gesture.to
   .animate(slideLeft);
 ```
 
-### `useOriginGesture(definition)`
+### `useOriginGesture(gestures)`
 
-Creates one primary-pointer, single-axis recognizer owned by the component that
-calls it. `definition` may also be a ref or getter; a changed definition
-applies from the next pointer-down.
+Recognizes gestures on an element the calling component already has. It returns
+the props that element needs; `v-bind` them:
 
-```ts
+```vue
+<script setup lang="ts">
 const open = useOriginGesture(
   gesture.to
     .left({ threshold: 10 })
     .navigate(() => forward(originView(DetailsView)))
     .animate(slideLeft),
 );
+</script>
+
+<template>
+  <article class="card" v-bind="open">…</article>
+</template>
 ```
 
-The return value contains:
+`gestures` is one definition or a list of them, or a ref or getter returning
+either. A change applies from the next pointer-down and never interrupts a
+gesture in progress.
 
-```ts
-interface OriginGestureBinding {
-  readonly style: Readonly<CSSProperties>;
-  readonly onPointerdown: (event: PointerEvent) => void;
-  readonly onPointermove: (event: PointerEvent) => void;
-  readonly onPointerup: (event: PointerEvent) => void;
-  readonly onPointercancel: () => void;
-  readonly onLostpointercapture: (event: PointerEvent) => void;
-  readonly listeners: Readonly<Record<string, (event: Event) => void>>;
-  readonly ref: (element: unknown) => void;
-}
-```
+The result is a computed ref, so a render function reads it itself:
+`h("article", { class: "card", ...open.value })`.
 
-Apply the pointer handlers, the returned style, and `listeners` to the same
-element, and pass `ref` as its function ref:
+The props are a full size and a `touch-action` in `style` (see
+[Scrolling](#scrolling)), and the listeners the gestures need. Scroll-edge
+gestures add one that tracks their scroller, and where the browser lacks
+directional `touch-action` a `touchmove` handler, so bind the whole object
+rather than picking listeners from it. `ref`, `class`, and any further styles
+and listeners remain yours to set.
 
-```vue
-<div
-  :ref="binding.ref"
-  :style="binding.style"
-  v-bind="binding.listeners"
-  @pointerdown="binding.onPointerdown"
-  @pointermove="binding.onPointermove"
-  @pointerup="binding.onPointerup"
-  @pointercancel="binding.onPointercancel"
-  @lostpointercapture="binding.onLostpointercapture"
-/>
-```
-
-The style sets dimensions and the host's `touch-action` (see
-[Scrolling](#scrolling)). `listeners` is empty for ordinary gestures; for
-scroll-edge gestures it tracks the scroller, and where the browser lacks
-directional `touch-action` it adds a `touchmove` handler.
+`OriginGesture` and `OriginGestureSurface` are this composable on an element of
+their own.
 
 Recognition requires:
 
@@ -742,7 +709,8 @@ decides first, then distance:
 - a flick at least `commitVelocity` fast (default `0.2` progress units per
   second, about 80px/s across a 390px phone) decides by its direction: forward
   commits, backward cancels, regardless of progress;
-- a slower release commits when `progress >= commitThreshold`, default `0.25`.
+- a slower release commits once it has covered `commitThreshold` of the way
+  still to go, default `0.25`.
 
 The included presets use these defaults.
 
@@ -750,6 +718,37 @@ Velocity is normalized by the gesture host's size, so `1` is one full width (or
 height) per second.
 
 The operation's intent becomes final before its spring settles.
+
+### `originDefaults`
+
+The library's own values for the options you leave out: `threshold`,
+`axisDominance`, and `progressFrom` for recognition, `commitThreshold` and
+`commitVelocity` for release, `stiffness` and `damping` for the spring. It is
+read-only, for showing the defaults or comparing against them; set the option
+to use another value.
+
+### Catching a moving page
+
+A back may begin while the push that opened the page is still settling. It then
+starts where the push had got to instead of at zero: `startProgress` is `0.3`
+when the page was 70% of the way in. Three things follow:
+
+- **Nothing jumps**, as long as the back choreography mirrors the push
+  (`slideLeft` and `slideRight`, or `reverseChoreography()`). Unrelated
+  choreographies have no shared pose to hand over at.
+- **The page moves exactly as far as the finger**, from wherever it was caught.
+  Dragging the other way takes progress below `startProgress`, down to `0`,
+  which finishes the push by hand.
+- **The threshold applies to what is left.** "The way still to go" runs from
+  `startProgress` to `1`. Caught with 60% left, the default threshold needs a
+  drag of 15% of the width; caught with 10% left, 2.5%. A page caught near the
+  edge of the screen can therefore always be sent back with the room there is.
+
+An operation that starts at rest has `startProgress` `0`, so "the way still to
+go" is the whole way and the rule reads `progress >= commitThreshold`. The same
+measure is the `progress` that `.complete()`, `.onArm()`, and `progress(40)`
+see. `commitVelocity` is not scaled: a flick decides by its direction wherever
+the page is.
 
 ### Included presets
 
@@ -803,20 +802,32 @@ await origin.perform(forward(originView(SettingsView), fade));
 
 Return value:
 
-| Field             | Description                                         |
-| ----------------- | --------------------------------------------------- |
-| `nodeKey`         | Unique key of this mounted node                     |
-| `scene`           | Containing `OriginScene`                            |
-| `context`         | Reactive node-local `OriginContext`                 |
-| `view`            | Reactive shorthand for the current recipe           |
-| `previous`        | Recipe belonging to the retained previous instance  |
-| `canGoBack`       | Whether a retained previous instance exists         |
-| `begin(action)`   | Create a target and return manual operation control |
-| `perform(action)` | Create and programmatically commit a target         |
+| Field                | Description                                           |
+| -------------------- | ----------------------------------------------------- |
+| `nodeKey`            | Unique key of this mounted node                       |
+| `scene`              | Containing `OriginScene`                              |
+| `context`            | Reactive node-local `OriginContext`                   |
+| `view`               | Reactive shorthand for the current recipe             |
+| `previous`           | Recipe belonging to the retained previous instance    |
+| `canGoBack`          | Whether a retained previous instance exists           |
+| `begin(action)`      | Create a target and return manual operation control   |
+| `perform(action)`    | Create and programmatically commit a target           |
+| `tryPerform(action)` | `perform()` that ignores taps while the scene is busy |
 
 The composable throws when called outside a view mounted by `OriginScene`.
 There is no global `activeView`; the injected node containing the event is the
 origin.
+
+A page runs one operation at a time, so `perform()` rejects while an earlier
+one from the same page is still moving. Use `tryPerform()` for buttons: a
+second tap then resolves with `false` and does nothing. It is `false` only for
+the codes `origin-busy` and `target-busy`, and for a navigation that was
+cancelled; anything else, such as going back from the first page, still
+rejects.
+
+```vue
+<button @click="origin.tryPerform(back(slideRight))">Back</button>
+```
 
 ## Scene diagnostics and manual operations
 
@@ -859,14 +870,24 @@ the settling spring runs.
 
 Calling `update()` while an operation settles catches it: the spring stops and
 progress is under control again, for example to grab a transition that is
-still animating. A later `finish()` decides the outcome, and any earlier
-`finish()` promise resolves with that final outcome.
+still animating. A later `finish()` decides the outcome. An operation has one
+final outcome, and every `finish()` call resolves with it, whether it was
+interrupted, decided by another operation, or made after the operation ended.
+
+`update()` sets where the page is, not how far a finger moved. When driving an
+operation by hand, add the drag to where it began (see
+[Catching a moving page](#catching-a-moving-page)):
+
+```ts
+handle.update(handle.startProgress + draggedPx / width);
+```
 
 | Member                        | Description                                         |
 | ----------------------------- | --------------------------------------------------- |
 | `id`                          | Unique operation ID                                 |
 | `originKey`                   | Source node key                                     |
 | `targetKey`                   | Created or retained target node key                 |
+| `startProgress`               | Where it began: `0` unless it caught a moving page  |
 | `update(progress, velocity?)` | Update normalized interactive state                 |
 | `finish(options?)`            | Decide, settle, and return whether target committed |
 | `intent`                      | Selected outcome: `undecided`, `commit`, `cancel`   |
@@ -906,8 +927,7 @@ A choreography, placement, history mode, and—except for back—target recipe.
 ### `OriginNavigationIntent`
 
 An animation-free target, placement, and history mutation returned by
-`forward()`, `replace()`, `back()`, `above()`, or `under()` when choreography
-is omitted. Gesture `.animate()` combines it with choreography to create the
+`forward()`, `replace()`, or `back()` when choreography is omitted. Gesture `.animate()` combines it with choreography to create the
 internal action.
 
 ### Gesture definition types
@@ -922,7 +942,9 @@ internal action.
 - `OriginGestureDirectionOptions`: `threshold`, `axisDominance`, `distance`,
   and `progressFrom`.
 - `OriginGestureProgressAnchor`: `"recognition"` or `"pointerdown"`.
-- `OriginGestureBinding`: host style and four pointer handlers.
+- `OriginGestureBinding`: the props `useOriginGesture()` returns.
+- `OriginGestureHooks`: `.onCommit()`, `.onArm()`, and `.onDisarm()`, shared by
+  every builder stage after the direction.
 - `OriginGestureSurfaceProps`: shared host tag and completed definition list.
 - `MaybeOriginNavigationIntent`: synchronous or asynchronous nullable
   navigation-factory result.
@@ -946,7 +968,8 @@ Node-local action context:
 | `layer`     | Relative stacking contribution                  |
 | `style`     | Other CSS properties with local-last precedence |
 
-`above()` adds a default target layer of `+1`; `under()` adds `-1`.
+A target placed `"above"` its origin adds a default layer of `+1`, `"under"`
+adds `-1`.
 
 ### `OriginChoreographyContext`
 
@@ -954,7 +977,7 @@ Node-local action context:
 | ------------ | ------------------------------------------------------ |
 | `progress`   | Normalized `0..1` progress                             |
 | `velocity`   | Normalized progress units per second                   |
-| `phase`      | `preparing`, `interactive`, `settling`, or `finished`  |
+| `phase`      | `preparing`, `interactive`, `settling`, or `resting`   |
 | `intent`     | `undecided`, `commit`, or `cancel`                     |
 | `originRect` | Origin bounds captured before target mounting\*        |
 | `targetRect` | Target bounds measured after mounting\*                |
@@ -984,7 +1007,9 @@ choreography sets `measure: false`.
   history, and incoming edge.
 - `OriginSceneNodeState`: `active`, `transitioning`, `exposed`, or `parked`.
 - `OriginOperation`: read-only live edge state.
-- `OriginOperationPhase`: operation lifecycle phase.
+- `OriginOperationPhase`: operation lifecycle phase: `preparing`,
+  `interactive`, `settling`, then `finished`, or `resting` for a committed
+  `persistAtRest` push whose effects stay connected.
 - `OriginOperationIntent`: selected operation outcome.
 - `OriginRect`: top, left, width, and height.
 
@@ -1067,7 +1092,7 @@ fallback is used only for scroll-edge gestures and only where it is needed.
 Nested scroll containers: browsers apply `touch-action` only up to the nearest
 scroll container, so a list scrolling inside a horizontal gesture host would
 otherwise let the browser take horizontal drags and cancel the gesture. Each
-host publishes its value as the inherited `--nvo-touch-action` custom property,
+host publishes its value as the inherited `--butter-touch-action` custom property,
 and the package stylesheet applies it to descendants, so nested lists keep
 `pan-y` too. This requires `@sugarcoat.sh/butter/style.css`.
 

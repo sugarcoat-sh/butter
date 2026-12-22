@@ -1,4 +1,12 @@
-import { createApp, defineComponent, h, nextTick, type Component } from "vue";
+import {
+  createApp,
+  defineComponent,
+  h,
+  nextTick,
+  shallowRef,
+  type Component,
+  type ComponentOptions,
+} from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   back,
@@ -11,6 +19,7 @@ import {
   slideLeft,
   useOriginGesture,
   type OriginChoreographyContext,
+  type OriginGestureDefinition,
 } from "../src";
 import type { OriginScene as Scene } from "../src/scene/types";
 
@@ -28,10 +37,11 @@ const view = (name: string): Component =>
     render: () => h("button", { "data-test-view": name }, name),
   });
 
-function mount(scene: Scene) {
+function mount(scene: Scene, mixin: ComponentOptions = {}) {
   const element = document.createElement("div");
   document.body.append(element);
   const app = createApp({ render: () => h(OriginScene, { scene }) });
+  app.mixin(mixin);
   apps.push(app);
   app.mount(element);
   return element;
@@ -59,34 +69,66 @@ function holdFrames() {
   };
 }
 
-describe("OriginGesture host ref", () => {
-  it("does not re-render itself when Vue tracks the function ref call", async () => {
-    // Some Vue 3.5 releases call function refs while the render effect is
-    // still tracking. Calling the ref from render reproduces that.
+describe("useOriginGesture host", () => {
+  const pullDown = (scroller: string) =>
+    gesture.from
+      .scrollEdge(scroller, "top")
+      .to.down()
+      .navigate(() => null)
+      .animate(slideLeft);
+  /** A page binding `definition` that also keeps a ref to its own element. */
+  function mountHost(definition: OriginGestureDefinition) {
+    vi.stubGlobal("CSS", { supports: () => true });
+    const element = shallowRef<HTMLElement | null>(null);
+    const tag = shallowRef("div");
     let renders = 0;
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const element = document.createElement("div");
     const Root = defineComponent({
       setup() {
-        const binding = useOriginGesture(
-          gesture.to
-            .left()
-            .navigate(() => null)
-            .animate(slideLeft),
-        );
+        const binding = useOriginGesture(definition);
         return () => {
           renders += 1;
-          binding.ref(element);
-          return h("div", { style: binding.style });
+          return h(
+            tag.value,
+            { ref: element, class: "host", ...binding.value },
+            h("div", { class: "list" }),
+          );
         };
       },
     });
-
     mount(createOriginScene({ initial: originView(Root) }));
-    for (let index = 0; index < 5; index += 1) await nextTick();
+    return { element, tag, renders: () => renders };
+  }
 
-    expect(renders).toBeLessThanOrEqual(2);
-    expect(warn).not.toHaveBeenCalled();
+  it("leaves ref to the application and renders once", async () => {
+    const { element, renders } = mountHost(
+      gesture.to
+        .left()
+        .navigate(() => null)
+        .animate(slideLeft),
+    );
+    for (let index = 0; index < 5; index += 1) await nextTick();
+    expect(element.value?.className).toBe("host");
+    expect(renders()).toBe(1);
+  });
+
+  it("finds a selector's scroller in the element, also after it is replaced", async () => {
+    const { element, tag } = mountHost(pullDown(".list"));
+    const scrollTo = async (scrollTop: number) => {
+      const list = element.value!.querySelector(".list")!;
+      list.scrollTop = scrollTop;
+      list.dispatchEvent(new Event("scroll"));
+      await nextTick();
+      return element.value!.style.touchAction;
+    };
+    // Only at the top does the gesture claim the downward pull.
+    expect(await scrollTo(0)).toBe("pan-x pan-down");
+    expect(await scrollTo(50)).toBe("manipulation");
+
+    tag.value = "section";
+    await nextTick();
+    expect(element.value!.tagName).toBe("SECTION");
+    expect(await scrollTo(0)).toBe("pan-x pan-down");
+    expect(await scrollTo(50)).toBe("manipulation");
   });
 });
 
@@ -149,6 +191,36 @@ describe("host measurement", () => {
 
   it("built-in presets opt out", () => {
     expect(slideLeft.measure).toBe(false);
+  });
+});
+
+describe("retained pages", () => {
+  it("do not re-render while other pages push and go back", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const scene = createOriginScene({ initial: originView(view("Page 0")) });
+    const updated: string[] = [];
+    mount(scene, {
+      updated() {
+        if (this.$options.name === "OriginNodeHost")
+          updated.push(this.node.key);
+      },
+    });
+    const top = () => scene.nodes.value.at(-1)!.key;
+    for (let index = 1; index <= 5; index += 1)
+      await scene.perform(
+        top(),
+        forward(originView(view(`Page ${index}`)), slideLeft),
+      );
+    await nextTick();
+    const retained = scene.nodes.value.slice(0, -1).map(({ key }) => key);
+    updated.length = 0;
+
+    await scene.perform(top(), forward(originView(view("Page 6")), slideLeft));
+    await scene.perform(top(), back(slideLeft));
+    await nextTick();
+
+    expect(updated.length).toBeGreaterThan(0);
+    expect(updated.filter((key) => retained.includes(key))).toEqual([]);
   });
 });
 

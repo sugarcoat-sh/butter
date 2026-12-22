@@ -303,6 +303,68 @@ for (const [name, result] of [
   );
 }
 
+// 7. Catching a page while its push is still settling: the page carries on
+// from where it is, one pixel per pixel of finger, and a short drag undoes it.
+{
+  const t = await open("?view=catch");
+  await t.page.evaluate(() => {
+    window.pushSlowly();
+    window.lefts = [];
+    const loop = () => {
+      const page = document.querySelector("#caught");
+      if (page) window.lefts.push(page.getBoundingClientRect().left);
+      requestAnimationFrame(loop);
+    };
+    loop();
+  });
+  await t.page.waitForFunction(() => window.lefts.at(-1) < 300);
+  const touch = (type, x) =>
+    t.cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x, y: 400 }],
+    });
+  const left = () =>
+    t.page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => resolve(window.lefts.at(-1))),
+          ),
+        ),
+    );
+  await touch("touchStart", 310);
+  await touch("touchMove", 322);
+  const caught = await left();
+  await touch("touchMove", 342);
+  const dragged = await left();
+  const jump = await t.page.evaluate(() =>
+    Math.max(...window.lefts.slice(1).map((x, i) => window.lefts[i] - x)),
+  );
+  check(
+    "catch: the page does not jump when a finger catches it",
+    caught > 60 && jump < 60,
+    `caught at ${caught.toFixed(0)}px, largest frame step ${jump.toFixed(0)}px`,
+  );
+  check(
+    "catch: the page then moves with the finger, 1:1",
+    Math.abs(dragged - caught - 20) < 1,
+    `finger 20px, page ${(dragged - caught).toFixed(1)}px`,
+  );
+  // Hold, so distance rather than speed decides, near the screen's edge.
+  await touch("touchMove", 388);
+  await t.page.waitForTimeout(200);
+  await touch("touchMove", 388.5);
+  await touch("touchEnd");
+  await t.page.waitForTimeout(700);
+  const s = await states(t.page);
+  check(
+    "catch: a drag that runs out of screen still goes back",
+    s === "root:active",
+    s,
+  );
+  await t.page.close();
+}
+
 // 4. Continuity warning.
 for (const [name, debug, expectWarning] of [
   ["matched", true, false],

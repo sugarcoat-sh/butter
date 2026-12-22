@@ -66,6 +66,12 @@ export interface OriginOperation {
   readonly placement: OriginPlacement;
   /** Retained-history behavior performed if this operation commits. */
   readonly history: OriginHistoryMode;
+  /**
+   * Progress at which this operation began. `0`, unless it is a back that
+   * caught a push still settling: that back starts where the push had got to,
+   * so a push 70% of the way in gives a back starting at `0.3`.
+   */
+  readonly startProgress: number;
   /** Normalized progress in the inclusive range `0..1`. */
   readonly progress: number;
   /** Drag distance past either end of `progress`; usually `0`. */
@@ -121,6 +127,12 @@ export interface OriginOperationHandle {
   /** Key of the newly mounted or retained target node. */
   readonly targetKey: string;
   /**
+   * Progress at which the operation began: `0`, unless it caught a push that
+   * was still settling. Add it to a drag's own progress so the page continues
+   * from where it was: `handle.update(handle.startProgress + dragged)`.
+   */
+  readonly startProgress: number;
+  /**
    * The operation's selected outcome. It becomes `commit` or `cancel`
    * synchronously when `finish()` or `cancel()` is called, before settling.
    */
@@ -135,6 +147,10 @@ export interface OriginOperationHandle {
   update(progress: number, velocity?: number): void;
   /**
    * Select commit/cancel, run the settling spring, and finalize the scene.
+   *
+   * An operation has one final outcome, and every `finish()` call resolves
+   * with it: also a release interrupted by `update()`, one decided by another
+   * operation, and one made after the operation ended.
    *
    * @returns `true` when the target was retained, otherwise `false`.
    */
@@ -231,6 +247,8 @@ export interface MutableOriginOperation {
   placement: OriginPlacement;
   /** Retained-history behavior selected for this operation. */
   history: OriginHistoryMode;
+  /** Progress at which the operation began. */
+  startProgress: number;
   /** Normalized progress. */
   progress: number;
   /** Drag distance past either end of `progress`. */
@@ -251,4 +269,11 @@ export interface MutableOriginOperation {
 export interface OriginSceneProps {
   /** Scene instance whose flat component nodes should be rendered. */
   scene: OriginScene;
+  /**
+   * Native HTML tag rendered as the scene container, for example `"main"` for
+   * the scene that holds a page's main content.
+   *
+   * @defaultValue `"div"`
+   */
+  as?: string;
 }
