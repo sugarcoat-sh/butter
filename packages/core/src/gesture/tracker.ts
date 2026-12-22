@@ -73,6 +73,9 @@ export class DirectionalTracker {
     // Keep the window, but always at least two samples to measure between.
     const since = event.timeStamp - VELOCITY_WINDOW;
     while (samples.length > 2 && samples[1]!.time <= since) samples.shift();
+    // Browsers send nothing while a finger is still, so one that paused was
+    // resting there until now. Its old time would flatten the flick after it.
+    samples[0]!.time = Math.max(samples[0]!.time, since);
     this.velocity = (DirectionalTracker.trend(samples) * 1000) / this.size;
   }
 

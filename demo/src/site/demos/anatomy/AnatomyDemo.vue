@@ -44,6 +44,7 @@ const swipeBack = gesture.from
   })
   .onDisarm(() => (armed.value = false))
   .onCommit(() => (armed.value = false))
+  .onCancel(() => (armed.value = false))
   .navigate(({ canGoBack }) => (canGoBack ? back() : null))
   .animate(slideRight);
 provide(stackNavKey, { backGesture: swipeBack });
