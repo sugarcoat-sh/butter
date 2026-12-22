@@ -1,0 +1,27 @@
+{
+  "name": "docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "npm run reference && vitepress build",
+    "reference": "typedoc",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
+    "@sugarcoat.sh/butter": "*",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@vue/tsconfig": "^0.9.1",
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-markdown": "^4.14.1",
+    "typedoc-vitepress-theme": "^1.1.4",
+    "typescript": "~6.0.3",
+    "vitepress": "2.0.0-alpha.21",
+    "vue-tsc": "^3.4.3"
+  }
+}
