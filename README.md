@@ -1,3 +1,5 @@
+<img src="demo/public/logo.svg" alt="" width="96" height="96" />
+
 # Butter
 
 Routeless, component-owned scene transitions and gesture recognition for Vue 3.

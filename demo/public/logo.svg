@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<title>Butter</title>
+<defs>
+<linearGradient id="g" x2="0" y2="1">
+<stop stop-color="#FFE27A"/>
+<stop offset=".55" stop-color="#FFC02E"/>
+<stop offset="1" stop-color="#F5960F"/>
+</linearGradient>
+<filter id="s" x="-20%" y="-20%" width="140%" height="150%">
+<feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#A84E00" flood-opacity=".28"/>
+</filter>
+</defs>
+<rect width="512" height="512" rx="114" fill="url(#g)"/>
+<path d="M388.8 330.6A164 112 0 1 1 249.7 166.1" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="40" stroke-linecap="round"/>
+<g filter="url(#s)">
+<path d="M273 90Q292 79 311.1 90L432.3 160Q451.4 171 451.4 193L451.4 209Q451.4 231 432.3 242L363 282Q344 293 324.9 282L203.7 212Q184.6 201 184.6 179L184.6 163Q184.6 141 203.7 130Z" fill="#FFE9B3"/>
+<path d="M273 90Q292 79 311.1 90L432.3 160Q451.4 171 432.3 182L363 222Q344 233 324.9 222L203.7 152Q184.6 141 203.7 130Z" fill="#fff"/>
+<circle cx="156" cy="280" r="20" fill="#fff"/>
+</g>
+</svg>

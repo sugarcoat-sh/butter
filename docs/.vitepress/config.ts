@@ -13,7 +13,7 @@ export default defineConfig({
   outDir: "../demo/dist/docs",
   cleanUrls: true,
   appearance: "dark",
-  head: [["link", { rel: "icon", href: "/docs/favicon.svg" }]],
+  head: [["link", { rel: "icon", href: "/docs/logo.svg" }]],
   vite: {
     publicDir: local("../../demo/public"),
     resolve: {
@@ -28,7 +28,7 @@ export default defineConfig({
     },
   },
   themeConfig: {
-    logo: "/favicon.svg",
+    logo: "/logo.svg",
     search: { provider: "local" },
     outline: [2, 3],
     nav: [
